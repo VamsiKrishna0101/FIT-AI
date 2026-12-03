@@ -24,6 +24,7 @@ class WorkoutSetEntry extends StatefulWidget {
   final bool removable;
   final ValueListenable<int?>? selection;
   final VoidCallback? onActivate;
+  final VoidCallback? onDraftChanged;
   final Future<void> Function(int reps, double? weight, double? effort) onSave;
   final Future<void> Function() onDelete;
   const WorkoutSetEntry(
@@ -44,6 +45,7 @@ class WorkoutSetEntry extends StatefulWidget {
       this.removable = false,
       this.selection,
       this.onActivate,
+      this.onDraftChanged,
       required this.disabled,
       required this.onSave,
       required this.onDelete});
@@ -138,6 +140,7 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
       }
       _effort = (draft['rpe'] as num?)?.toDouble() ?? _effort;
       setState(() {});
+      widget.onDraftChanged?.call();
     }
   }
 
@@ -148,6 +151,7 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
     _confirmed = false;
     _touched = true;
     if (needsRebuild) setState(() {});
+    widget.onDraftChanged?.call();
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), _persist);
   }
@@ -189,9 +193,8 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
       (_reps.text.isNotEmpty || _weight.text.isNotEmpty || widget.log != null);
 
   Future<void> savePending({bool confirmSuggestion = false}) async {
-    if (_pendingSave != null) {
+    while (_pendingSave != null) {
       await _pendingSave;
-      return;
     }
     if (confirmSuggestion) {
       _touched = true;
@@ -210,8 +213,15 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
     }
   }
 
-  Future<void> waitForSave() async {
-    await _pendingSave;
+  /// Whether the values shown can be saved as they are.
+  bool get canSave {
+    final reps = int.tryParse(_reps.text), load = _load;
+    return reps != null &&
+        reps >= 1 &&
+        reps <= 1000 &&
+        (widget.bodyweight || (load != null && load > 0)) &&
+        (_weight.text.isEmpty ||
+            (load != null && load >= 0 && load <= 1000));
   }
 
   Map<String, dynamic>? pendingSet() {
@@ -258,15 +268,15 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
   Future<void> _commit() async {
     final values = pendingSet();
     if (values == null) return;
-    setState(() => _busy = true);
-    try {
-      await widget.onSave(values['reps'] as int, values['weight'] as double?,
-          values['rpe'] as double?);
-      _confirmed = true;
-      _debounce?.cancel();
-      if (_draftKey != null) await LocalCache.shared.remove(_draftKey!);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    _persist();
+    await widget.onSave(values['reps'] as int, values['weight'] as double?,
+        values['rpe'] as double?);
+    // Values typed while the save was on its way are still a draft.
+    if (!mounted ||
+        int.tryParse(_reps.text) == values['reps'] &&
+            _load == values['weight'] &&
+            _effort == values['rpe']) {
+      confirmSaved();
     }
   }
 
@@ -472,8 +482,15 @@ class WorkoutSetEntryState extends State<WorkoutSetEntry> {
                     onPressed: widget.disabled || _busy ? null : _delete,
                     icon: _busy
                         ? const CupertinoActivityIndicator()
-                        : const Icon(CupertinoIcons.trash,
-                            size: 17, color: DSColors.muted))
+                        : Badge(
+                            isLabelVisible: saved,
+                            backgroundColor: DSColors.silver,
+                            textColor: DSColors.bg,
+                            padding: EdgeInsets.zero,
+                            label: const Icon(CupertinoIcons.checkmark,
+                                size: 9, color: DSColors.bg),
+                            child: const Icon(CupertinoIcons.trash,
+                                size: 17, color: DSColors.muted)))
                 : saved
                     ? const Icon(CupertinoIcons.checkmark,
                         size: 14, color: DSColors.silver)

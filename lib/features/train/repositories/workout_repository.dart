@@ -78,6 +78,20 @@ class WorkoutRepository {
   final _pageCache = <String, ({DateTime saved, ExerciseCatalogPage data})>{};
   final _pageRequests = <String, Future<ExerciseCatalogPage>>{};
 
+  static Future<String> _firstPageKey(String locale) =>
+      CacheScope.userKey('exercise_catalog_first_page_$locale');
+
+  /// Last saved first page, so the library and its filters open instantly.
+  Future<ExerciseCatalogPage?> cachedFirstExercisePage() async {
+    try {
+      final json = await LocalCache.shared.getJson(
+          await _firstPageKey(LanguageManager.shared.currentLanguage.code));
+      return json == null ? null : ExerciseCatalogPage.fromJson(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ExerciseCatalogPage> getExercisePage(
       {int page = 1,
       int pageSize = 24,
@@ -85,6 +99,7 @@ class WorkoutRepository {
       String? bodyPart,
       String? equipment,
       String? mediaGender,
+      String? difficulty,
       bool forceRefresh = false}) async {
     final owner = await _ensureCatalogOwner();
     final revision = _catalogRevision;
@@ -96,6 +111,7 @@ class WorkoutRepository {
       if (bodyPart != null) 'bodyPart': bodyPart,
       if (equipment != null) 'equipment': equipment,
       if (mediaGender != null) 'mediaGender': mediaGender,
+      if (difficulty != null) 'difficulty': difficulty,
     };
     final key =
         '$owner:$revision:$locale:${Uri(queryParameters: query.map((key, value) => MapEntry(key, value.toString()))).query}';
@@ -117,6 +133,11 @@ class WorkoutRepository {
         throw StateError('Language changed');
       }
       final result = ExerciseCatalogPage.fromJson(response.data!);
+      if (query.length == 2 && page == 1) {
+        unawaited(_firstPageKey(locale)
+            .then((key) => LocalCache.shared.saveJson(key, response.data!))
+            .catchError((Object _) {}));
+      }
       if (_pageCache.length >= 50) _pageCache.remove(_pageCache.keys.first);
       _pageCache[key] = (saved: DateTime.now(), data: result);
       return result;

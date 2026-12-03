@@ -441,9 +441,7 @@ void main() {
     expect(find.byKey(const ValueKey('exercise-paged-0')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Back').last);
+    await tester.tap(find.byKey(const ValueKey('filter-Muscle group-Back')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -451,9 +449,7 @@ void main() {
     expect(adapter.pageQueries.last['page'], 1);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dumbbell').last);
+    await tester.tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -508,9 +504,7 @@ void main() {
     expect(find.byKey(const ValueKey('exercise-paged-48')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dumbbell').last);
+    await tester.tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -518,9 +512,7 @@ void main() {
     expect(chip, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('All').last);
+    await tester.tap(find.byKey(const ValueKey('filter-Equipment-')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -569,6 +561,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('demo-filter-male')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('demo-filter-male')));
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -582,6 +577,9 @@ void main() {
     expect(adapter.pageQueries.last['mediaGender'], 'male');
     expect(find.text('17 exercises'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('demo-filter-female')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('demo-filter-female')));
     await tester.tap(find.text('Apply filters'));

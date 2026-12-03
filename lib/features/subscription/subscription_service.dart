@@ -90,14 +90,6 @@ class SubscriptionService extends ChangeNotifier {
   bool busy = false, storeReady = false, awaitingConfirmation = false;
   SubscriptionCatalogIssue? catalogIssue;
   String? catalogError;
-  String? appliedCreatorCode;
-  Map<String, dynamic>? creatorDiscountDetails;
-
-  double? get creatorDiscountPercent =>
-      (creatorDiscountDetails?['discountPercent'] as num?)?.toDouble();
-
-  String? get creatorName =>
-      creatorDiscountDetails?['creatorName'] as String?;
   Future<void>? _initializing;
   int? _initializingRevision;
   StreamSubscription<List<PurchaseDetails>>? _purchases;
@@ -241,12 +233,6 @@ class SubscriptionService extends ChangeNotifier {
 
   // Compatibility for older callers; new trials always use native checkout.
   Future<void> startTrial() => purchase('annual');
-  Future<Map<String, dynamic>> loadPricing() async {
-    final response =
-        await api.get<Map<String, dynamic>>('/api/subscription/pricing');
-    return Map<String, dynamic>.from(response.data!['data']);
-  }
-
   Future<void> loadProducts() async {
     if (_usesRevenueCat) {
       if (!android && !ios) {
@@ -303,42 +289,8 @@ class SubscriptionService extends ChangeNotifier {
                   : 0);
         }
       }
-      if (offers.isEmpty) {
-        try {
-          final pricing = await loadPricing();
-          final annualPrice = pricing['annualPrice'] as String? ?? '\$69.99';
-          final monthlyPrice = pricing['monthlyPrice'] as String? ?? '\$9.99';
-          final currency = pricing['currency'] as String? ?? 'USD';
-          final annualNum = (pricing['annualAmount'] as num?)?.toDouble() ?? 69.99;
-          final monthlyNum = (pricing['monthlyAmount'] as num?)?.toDouble() ?? 9.99;
-
-          offers['annual'] = MembershipOffer(
-              product: ProductDetails(
-                  id: 'setcraft_annual',
-                  title: 'Setcraft Pro Annual',
-                  description: 'Unlimited yearly access with 14-day free trial.',
-                  price: annualPrice,
-                  rawPrice: annualNum,
-                  currencyCode: currency),
-              price: annualPrice,
-              amount: annualNum,
-              trialDays: 14);
-
-          offers['monthly'] = MembershipOffer(
-              product: ProductDetails(
-                  id: 'setcraft_monthly',
-                  title: 'Setcraft Pro Monthly',
-                  description: 'Monthly access with 14-day free trial.',
-                  price: monthlyPrice,
-                  rawPrice: monthlyNum,
-                  currencyCode: currency),
-              price: monthlyPrice,
-              amount: monthlyNum,
-              trialDays: 14);
-        } catch (e) {
-          debugPrint('Fallback pricing error: ');
-        }
-      }
+      // Prices and trials come only from the store. With no store products the
+      // paywall shows an unavailable notice with Retry instead.
       storeReady = true;
       catalogIssue =
           offers.isEmpty ? SubscriptionCatalogIssue.productsMissing : null;
@@ -509,61 +461,6 @@ class SubscriptionService extends ChangeNotifier {
     return savings > 0 ? savings : null;
   }
 
-  Future<Map<String, dynamic>> validateAndApplyCreatorCode(String code) async {
-    final trimmed = code.trim().toUpperCase();
-    if (trimmed.isEmpty) {
-      throw StateError('Please enter a creator code');
-    }
-    try {
-      final response = await api.post<Map<String, dynamic>>(
-        '/api/subscription/creator-code/validate',
-        data: {'code': trimmed},
-      );
-      final data = response.data ?? {};
-      if (data['valid'] == true) {
-        appliedCreatorCode = data['code'] as String? ?? trimmed;
-        creatorDiscountDetails = data;
-        try {
-          final userId = await SecureSessionStore.shared.userId;
-          if (userId != null) {
-            await api.post<Map<String, dynamic>>(
-              '/api/subscription/creator-code/apply',
-              data: {'code': appliedCreatorCode},
-            );
-          }
-        } catch (e) {
-          debugPrint('Creator attribution link error: $e');
-        }
-        notifyListeners();
-        return data;
-      } else {
-        throw StateError(data['message'] as String? ?? 'Invalid creator code');
-      }
-    } on DioException catch (dioErr) {
-      final serverMsg = dioErr.response?.data is Map
-          ? (dioErr.response?.data as Map)['error'] as String?
-          : null;
-      throw StateError(serverMsg ?? 'Invalid or inactive creator code');
-    }
-  }
-
-  void removeCreatorCode() {
-    appliedCreatorCode = null;
-    creatorDiscountDetails = null;
-    notifyListeners();
-  }
-
-  Future<void> presentCodeRedemptionSheet() async {
-    if (ios) {
-      try {
-        final queue = SKPaymentQueueWrapper();
-        await queue.presentCodeRedemptionSheet();
-      } catch (e) {
-        debugPrint('App Store code sheet error: $e');
-      }
-    }
-  }
-
   Future<void> purchase(String interval) async {
     if (busy || awaitingConfirmation) return;
     if (_usesRevenueCat) {
@@ -571,17 +468,6 @@ class SubscriptionService extends ChangeNotifier {
         final owner = await SecureSessionStore.shared.userId;
         if (owner == null) throw StateError('Please sign in again.');
         await _configureRevenueCat();
-        if (appliedCreatorCode != null) {
-          try {
-            await rc.Purchases.setAttributes({'creator_code': appliedCreatorCode!});
-            await api.post<Map<String, dynamic>>(
-              '/api/subscription/creator-code/apply',
-              data: {'code': appliedCreatorCode},
-            );
-          } catch (e) {
-            debugPrint('RC creator attribute error: $e');
-          }
-        }
         final selected = offers[interval];
         if (selected?.package != null) {
           try {
@@ -697,14 +583,10 @@ class SubscriptionService extends ChangeNotifier {
                     'transactionId': purchase.purchaseID,
                     'signedTransaction':
                         purchase.verificationData.serverVerificationData,
-                    if (appliedCreatorCode != null)
-                      'creatorCode': appliedCreatorCode,
                   }
                 : {
                     'purchaseToken':
                         purchase.verificationData.serverVerificationData,
-                    if (appliedCreatorCode != null)
-                      'creatorCode': appliedCreatorCode,
                   });
         if (owner != await SecureSessionStore.shared.userId) continue;
         access = SubscriptionAccess(
@@ -771,7 +653,7 @@ class SubscriptionService extends ChangeNotifier {
 
   static String message(Object failure) {
     if (failure is MissingPluginException) {
-      return 'Billing needs an updated app. Stop the app and run it again from Android Studio.';
+      return 'Billing is unavailable. Please update Setcraft and try again.';
     }
     if (failure is PlatformException) {
       final detail = failure.message;

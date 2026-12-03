@@ -38,6 +38,9 @@ class WorkoutWarmup extends StatelessWidget {
               child: ExpansionTile(
                 key: const ValueKey('workout-warmup'),
                 initiallyExpanded: !isCompleted,
+                // No default divider lines above and below when expanded.
+                shape: const Border(),
+                collapsedShape: const Border(),
                 tilePadding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                 childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),

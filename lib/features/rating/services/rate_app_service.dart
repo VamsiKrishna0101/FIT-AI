@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/endpoints.dart';
 import '../../../core/storage/local_cache.dart';
 import '../../profile/repositories/support_repository.dart';
+import '../../profile/services/settings_device.dart';
 import '../views/rate_app_modal.dart';
 
 /// Service managing the 30-day "Rate Our App" cadence and dynamic store redirection.
@@ -78,6 +80,12 @@ class RateAppService {
     _isPrompting = true;
     try {
       if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+        return false;
+      }
+      // App Store Guideline 5.6.1 disallows custom review prompts on iOS.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        await SettingsDevice.requestReview();
+        await recordPromptShown();
         return false;
       }
       final result = await RateAppModal.show(context);

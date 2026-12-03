@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Preferences'), findsNothing);
     await capture(tester, 'build/food-filter-sheet-preview.png');
-    await tester.tap(find.byKey(const ValueKey('food-filter-Food type-ALL')));
+    await tester.ensureVisible(find.text('Dairy').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dairy').last);
     await tester.pumpAndSettle();

@@ -48,6 +48,19 @@ class TrainingRepository {
         blocked: pending['blocked'] == true);
   }
 
+  /// [day] with [actions] applied on this phone, before the server confirms.
+  TrainingDay preview(TrainingDay day, List<Map<String, dynamic>> actions) {
+    final local = _offline.project(day.json, actions);
+    for (final key in ['pendingSync', 'syncBlocked']) {
+      if (day.json.containsKey(key)) {
+        local.json[key] = day.json[key];
+      } else {
+        local.json.remove(key);
+      }
+    }
+    return local;
+  }
+
   Future<void> discardPending(String owner) =>
       _queueLock(owner, () => _offline.clear(owner));
 

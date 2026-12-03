@@ -138,7 +138,7 @@ void main() {
   });
 
   testWidgets(
-      'Saving a new set starts compact rest; expanding, pausing and skipping persist',
+      'Saving a new set opens the rest timer; minimizing, pausing and skipping persist',
       (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -150,10 +150,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('workout-primary-action')));
     await _deliver(tester);
     expect(adapter.saved, 1);
-    expect(find.byKey(const ValueKey('rest-countdown')), findsNothing);
-    expect(find.byKey(const ValueKey('minimized-rest-timer')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('expand-rest-timer')));
-    await _deliver(tester);
     expect(find.byKey(const ValueKey('rest-countdown')), findsOneWidget);
     final timer = tester
         .widgetList<WorkoutRestTimer>(find.byType(WorkoutRestTimer))
@@ -223,7 +219,9 @@ void main() {
       await expectLater(entry.savePending(confirmSuggestion: true),
           throwsA(isA<DioException>()));
     });
-    await tester.pump();
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rest-countdown')), findsNothing);
     expect(await TrainingRepository.shared.restData(CacheScope.todayKey()),
         isNull);

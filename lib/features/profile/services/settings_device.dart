@@ -10,6 +10,15 @@ class SettingsDevice {
         {'json': const JsonEncoder.withIndent('  ').convert(data)});
   }
 
+  /// Shows Apple's own rating prompt. iOS decides whether it appears.
+  static Future<void> requestReview() async {
+    try {
+      await channel.invokeMethod<void>('requestReview');
+    } on PlatformException {
+      /* Optional prompt. */
+    } on MissingPluginException {/* Older binary. */}
+  }
+
   static Future<void> clearExports() async {
     try {
       await channel.invokeMethod<void>('clearExports');

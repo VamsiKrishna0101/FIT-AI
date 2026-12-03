@@ -12,13 +12,14 @@ class ExerciseLibraryCard extends StatelessWidget {
       {super.key,
       required this.exercise,
       required this.picker,
+      this.selectable = false,
       required this.selected,
       required this.added,
       required this.enabled,
       required this.onOpen,
       required this.onToggle});
   final WorkoutExerciseModel exercise;
-  final bool picker, selected, added, enabled;
+  final bool picker, selectable, selected, added, enabled;
   final VoidCallback onOpen, onToggle;
 
   @override
@@ -100,7 +101,7 @@ class ExerciseLibraryCard extends StatelessWidget {
                                 height: 1.4,
                                 color: DSColors.muted)),
                       ])),
-                  if (picker) ...[
+                  if (picker || selectable) ...[
                     const SizedBox(width: 4),
                     IconButton(
                         key: ValueKey('add-exercise-${exercise.id}'),

@@ -310,7 +310,7 @@ void main() {
   test('missing billing plugin explains the required native app restart', () {
     expect(
         SubscriptionService.message(MissingPluginException('setupPurchases')),
-        contains('Stop the app and run it again from Android Studio'));
+        contains('Please update Setcraft'));
     expect(
         SubscriptionService.message(PlatformException(
             code: 'billing', message: 'Store configuration is unavailable.')),

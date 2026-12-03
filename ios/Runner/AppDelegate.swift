@@ -3,6 +3,7 @@ import UIKit
 import UserNotifications
 import HealthKit
 import CoreMotion
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -27,6 +28,12 @@ import CoreMotion
           result(["appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
                   "buildNumber": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
                   "platform": "ios", "osVersion": UIDevice.current.systemVersion])
+        case "requestReview":
+          if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) {
+            SKStoreReviewController.requestReview(in: scene)
+          }
+          result(nil)
         case "clearExports": self.clearAccountExports(); result(nil)
         case "shareExport":
           guard let args = call.arguments as? [String: Any], let json = args["json"] as? String,

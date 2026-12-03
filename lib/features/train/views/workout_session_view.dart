@@ -44,6 +44,12 @@ class WorkoutSessionView extends StatefulWidget {
 class _WorkoutSessionViewState extends State<WorkoutSessionView>
     with WidgetsBindingObserver {
   late TrainingDay _day;
+  // Last day confirmed by the repository, and the taps not confirmed yet.
+  // `_day` is always the first with the second applied on top.
+  late TrainingDay _confirmedDay;
+  final _outbox = <Map<String, dynamic>>[];
+  final _drafts = ValueNotifier(0);
+  Timer? _logGuard;
   int _index = 0;
   bool _busy = false, _optionsOpen = false;
   final _scroll = ScrollController();
@@ -75,8 +81,6 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
   StreamSubscription<TrainingDay>? _syncSubscription;
   StreamSubscription<WatchIncomingAction>? _watchSubscription;
   final _restState = ValueNotifier<WorkoutRest?>(null);
-  // True while a rest countdown is running or paused with time left.
-  final _resting = ValueNotifier(false);
   bool _restOpen = false, _restNotified = false;
   int _restVersion = 0;
   Future<Map<String, dynamic>>? _previous;
@@ -87,7 +91,7 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _day = widget.initial;
+    _day = _confirmedDay = widget.initial;
     _warmupCompleted = _day.loggedSets > 0 || _day.items.any((item) => item.isCompleted);
     final pending = _day.items.indexWhere((item) => item.isPending);
     final selected =
@@ -98,12 +102,11 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
             ? 0
             : pending;
     _loadPrevious();
-    _restState.addListener(_syncResting);
     _restoreRest();
     _syncSubscription = _repo.changes.stream.listen((day) {
       if (!mounted || day.date != _day.date) return;
       setState(() {
-        _day = day;
+        _setDay(day);
         if (_day.finished) _syncRestAlert();
         _index = _index.clamp(0, (_day.items.length - 1).clamp(0, 100));
       });
@@ -137,7 +140,6 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     _syncRestVisibility();
     final now = _now;
     _clock.value = now;
-    _syncResting();
     final rest = _restState.value;
     if (rest != null &&
         !rest.isPaused &&
@@ -149,11 +151,6 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
         unawaited(HapticFeedback.lightImpact());
       }
     }
-  }
-
-  void _syncResting() {
-    final rest = _restState.value;
-    _resting.value = rest != null && rest.remaining(_now) > 0;
   }
 
   @override
@@ -210,9 +207,10 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     _watchSubscription?.cancel();
     WatchSyncService.shared.clearSession();
     _restState.dispose();
-    _resting.dispose();
     _clock.dispose();
     _setsVersion.dispose();
+    _drafts.dispose();
+    _logGuard?.cancel();
     for (final selection in _activeSelections.values) {
       selection.dispose();
     }
@@ -223,22 +221,65 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
       {Map<String, dynamic>? data}) async {
     final day = await _repo.mutate(_day.date, method, suffix, data: data);
     if (mounted) {
-      if (!identical(_day, day)) setState(() => _day = day);
+      if (!identical(_day, day)) setState(() => _setDay(day));
       _refreshSelections();
+    }
+  }
+
+  void _setDay(TrainingDay day) {
+    _confirmedDay = day;
+    _day = day;
+    if (_outbox.isEmpty) return;
+    try {
+      _day = _repo.preview(day, _outbox);
+    } catch (_) {
+      // The exercise changed elsewhere; the queued save reports its own error.
+    }
+  }
+
+  /// Shows the change at once and saves it behind the workout, so logging
+  /// never waits for the network. The future completes once it is saved.
+  Future<void> _queue(String method, String suffix,
+      {Map<String, dynamic>? data}) async {
+    final action = <String, dynamic>{
+      'method': method,
+      'suffix': suffix,
+      'data': data,
+    };
+    final local = _repo.preview(_confirmedDay, [..._outbox, action]);
+    _outbox.add(action);
+    if (mounted) {
+      setState(() => _day = local);
+      _refreshSelections();
+    }
+    try {
+      final day = await _repo.mutate(_day.date, method, suffix, data: data);
+      _outbox.remove(action);
+      if (mounted) setState(() => _setDay(day));
+    } catch (_) {
+      _outbox.remove(action);
+      if (mounted) setState(() => _setDay(_confirmedDay));
+      rethrow;
+    } finally {
+      if (mounted) _refreshSelections();
     }
   }
 
   Future<void> _status(TodayPlanItemModel item, String status) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    // Moving on is instant; only the last exercise waits, to finish safely.
+    final wait = status != 'COMPLETED' ||
+        !_day.items.any((row) => row.isPending && row.id != item.id);
+    if (wait) setState(() => _busy = true);
     try {
+      Future<void>? saving;
+      var entries = <WorkoutSetEntryState>[];
       if (status == 'COMPLETED') {
-        final entries = _setEntries.entries
+        entries = _setEntries.entries
             .where((entry) => entry.key.startsWith('${item.id}:'))
             .map((entry) => entry.value.currentState)
             .whereType<WorkoutSetEntryState>()
             .toList();
-        await Future.wait(entries.map((entry) => entry.waitForSave()));
         final sets = entries
             .map((entry) => entry.pendingSet())
             .whereType<Map<String, dynamic>>()
@@ -247,11 +288,9 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
           _error('Log at least one set before marking this exercise done.');
           return;
         }
-        await _mutate('POST', '/items/${item.id}/complete',
+        saving = _queue('POST', '/items/${item.id}/complete',
             data: {'sets': sets});
-        for (final entry in entries) {
-          entry.confirmSaved();
-        }
+        if (wait) await saving;
       } else {
         await _mutate('PATCH', '/items/${item.id}/status',
             data: {'status': status});
@@ -267,11 +306,15 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
           _showCurrentStep();
         }
       }
+      await saving;
+      for (final entry in entries) {
+        entry.confirmSaved();
+      }
     } catch (error) {
       _error(TrainingRepository.errorMessage(
           error, 'Could not save. Please try again.'));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (wait && mounted) setState(() => _busy = false);
     }
   }
 
@@ -481,6 +524,21 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     if (_restOpen || _restState.value == null || !mounted) return;
     _restOpen = true;
     var closing = false;
+    BuildContext? sheet;
+    void close() {
+      final current = sheet;
+      if (closing || current == null || !current.mounted) return;
+      if (ModalRoute.of(current)?.isCurrent != true) return;
+      closing = true;
+      Navigator.of(current).pop();
+    }
+
+    // A save that fails, or a rest skipped on the watch, also ends the sheet.
+    void restChanged() {
+      if (_restState.value == null) close();
+    }
+
+    _restState.addListener(restChanged);
     FocusManager.instance.primaryFocus?.unfocus();
     try {
       await showModalBottomSheet<void>(
@@ -493,20 +551,21 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             side: BorderSide(color: DSColors.border)),
-        builder: (sheetContext) => FitnessTheme(
+        builder: (sheetContext) {
+          sheet = sheetContext;
+          return FitnessTheme(
             child: SafeArea(
                 top: false,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                       maxHeight: MediaQuery.sizeOf(sheetContext).height * .88),
-                  child: SingleChildScrollView(child: _restPanel(onClose: () {
-                    if (closing || !sheetContext.mounted) return;
-                    closing = true;
-                    Navigator.of(sheetContext).pop();
-                  })),
-                ))),
+                  child: SingleChildScrollView(
+                      child: _restPanel(onClose: close)),
+                )));
+        },
       );
     } finally {
+      if (mounted) _restState.removeListener(restChanged);
       if (mounted) _restOpen = false;
     }
   }
@@ -658,9 +717,38 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     }
   }
 
+  /// The set the main button acts on. Tapping a logged row does not turn the
+  /// button into a save step unless a value in that row really changed.
+  int? _footerNumber(TodayPlanItemModel item) {
+    final active = _activeNumber(item);
+    final saved = _day.logs(item.id).map((row) => row['setNumber']).toSet();
+    if (active == null ||
+        !saved.contains(active) ||
+        _setEntries['${item.id}:$active']?.currentState?.hasPendingValues ==
+            true) {
+      return active;
+    }
+    return !item.isPending || _editingFinished
+        ? null
+        : _setNumbers(item)
+            .where((number) => !saved.contains(number))
+            .firstOrNull;
+  }
+
+  /// Other rows the user already filled in; they are logged with the same tap.
+  Iterable<int> _readyNumbers(TodayPlanItemModel item, int active) =>
+      _setNumbers(item).where((number) {
+        final entry = _setEntries['${item.id}:$number']?.currentState;
+        return number != active &&
+            entry != null &&
+            entry.hasPendingValues &&
+            entry.canSave;
+      });
+
   Future<void> _logSet(TodayPlanItemModel item, int number) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    // A double tap must not log the following set as well.
+    if (_busy || _logGuard?.isActive == true) return;
+    _logGuard = Timer(const Duration(milliseconds: 300), () {});
     FocusScope.of(context).unfocus();
     try {
       var entry = _setEntries['${item.id}:$number']?.currentState;
@@ -672,8 +760,19 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
         entry = _setEntries['${item.id}:$number']?.currentState;
       }
       if (entry == null) return;
-      await entry.savePending(confirmSuggestion: true);
-      if (!mounted) return;
+      final restBefore = _restState.value;
+      final ready = entry.canSave
+          ? _readyNumbers(item, number).toList()
+          : const <int>[];
+      final saves = [
+        for (final row in ([...ready, number]..sort()))
+          if (_setEntries['${item.id}:$row']?.currentState case final row?)
+            row.savePending(confirmSuggestion: true)
+      ];
+      if (!entry.canSave) {
+        await saves.single;
+        return;
+      }
       _clearSelection(item);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -687,19 +786,24 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
               duration: DSMotion.duration(context, DSMotion.regular)));
         }
       });
+      final rest = _restState.value;
+      if (rest != null && !identical(rest, restBefore)) {
+        unawaited(_showRest());
+      }
+      await Future.wait(saves);
     } catch (error) {
       _error(error is FormatException
           ? error.message
           : TrainingRepository.errorMessage(
               error, 'Not saved yet. Tap save to retry.'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _completeAndAdvance(TodayPlanItemModel item) async {
+    final last =
+        !_day.items.any((row) => row.isPending && row.id != item.id);
     await _status(item, 'COMPLETED');
-    if (mounted && _day.allResolved) await _finish();
+    if (mounted && last && _day.allResolved) await _finish();
   }
 
   Future<void> _exerciseOptions(TodayPlanItemModel item) async {
@@ -1213,6 +1317,7 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
                 showSaveAction: false,
                 showDetailsAction: false,
                 onActivate: () => _selectSet(item, number),
+                onDraftChanged: () => _drafts.value++,
                 bodyweight: item.isBodyweight,
                 targetLabel: item.localizedTargetLabel(context, number),
                 suggestedReps: _suggestedReps(item, number),
@@ -1227,29 +1332,38 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
                   final wasLogged = _day
                       .logs(item.id)
                       .any((log) => log['setNumber'] == number);
-                  setState(() => _busy = true);
-                  try {
-                    await _mutate('PUT', '/items/${item.id}/sets', data: {
-                      'setNumber': number,
-                      'reps': reps,
-                      'weight': weight,
-                      'rpe': effort
-                    });
-                    if (mounted) {
-                      _clearSelection(item);
-                      if (!wasLogged) {
-                        if (_day.logs(item.id).length < count) {
-                          _startRest(item, number);
-                        } else if (_restState.value?.exercise ==
-                            item.exercise.displayName) {
-                          _updateRest(null);
-                        }
+                  final saving =
+                      _queue('PUT', '/items/${item.id}/sets', data: {
+                    'setNumber': number,
+                    'reps': reps,
+                    'weight': weight,
+                    'rpe': effort
+                  });
+                  WorkoutRest? rest;
+                  if (mounted) {
+                    _clearSelection(item);
+                    if (!wasLogged &&
+                        _day
+                            .logs(item.id)
+                            .any((log) => log['setNumber'] == number)) {
+                      if (_day.logs(item.id).length < count) {
+                        _startRest(item, number);
+                        rest = _restState.value;
+                      } else if (_restState.value?.exercise ==
+                          item.exercise.displayName) {
+                        _updateRest(null);
                       }
                     }
-                    unawaited(HapticFeedback.selectionClick()
-                        .catchError((Object _) {}));
-                  } finally {
-                    if (mounted) setState(() => _busy = false);
+                  }
+                  unawaited(HapticFeedback.selectionClick()
+                      .catchError((Object _) {}));
+                  try {
+                    await saving;
+                  } catch (_) {
+                    if (rest != null && identical(rest, _restState.value)) {
+                      _updateRest(null);
+                    }
+                    rethrow;
                   }
                 },
                 onDelete: () => _deleteSet(item, number)),
@@ -1300,13 +1414,16 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
         final keyboardInset = MediaQuery.viewInsetsOf(footerContext).bottom;
         if (item == null) return _buildFooter(item, keyboardInset);
         return ListenableBuilder(
-            listenable: Listenable.merge([_selectionFor(item), _resting]),
+            listenable: Listenable.merge([_selectionFor(item), _drafts]),
             builder: (_, __) => _buildFooter(item, keyboardInset));
       });
 
   Widget _buildFooter(TodayPlanItemModel? item, double keyboardInset) {
     final summary = _day.finished && !_editingFinished;
-    final active = item == null ? null : _activeNumber(item);
+    final active = item == null ? null : _footerNumber(item);
+    final ready = active == null || item == null
+        ? 0
+        : _readyNumbers(item, active).length;
     final editing = active != null &&
         _day.logs(item!.id).any((log) => log['setNumber'] == active);
     final last =
@@ -1318,7 +1435,10 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
             : _editingFinished || editing
                 ? copy('Save changes')
                 : active != null
-                    ? copy('Log set {number}', values: {'number': active})
+                    ? ready > 0
+                        ? copy('Log {count} sets',
+                            values: {'count': ready + 1})
+                        : copy('Log set {number}', values: {'number': active})
                     : _day.allResolved || last
                         ? copy('Finish workout')
                         : copy('Next exercise');
@@ -1335,11 +1455,8 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
                 : _editingFinished
                     ? _saveFinishedEdits
                     : active != null && item != null
-                        // A new set waits for the rest to end or be skipped;
-                        // corrections to logged sets stay available.
-                        ? _resting.value && !editing
-                            ? null
-                            : () => _logSet(item, active)
+                        // Logging early simply restarts the rest timer.
+                        ? () => _logSet(item, active)
                         : _day.allResolved
                             ? _finish
                             : item?.isPending == true

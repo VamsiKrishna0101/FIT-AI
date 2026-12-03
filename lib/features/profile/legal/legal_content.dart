@@ -196,3 +196,30 @@ const termsOfUse = LegalDocument(
     ]),
   ],
 );
+
+/// App Store Guideline 1.4.1: health calculations must cite their sources.
+const healthSources = LegalDocument(
+  title: 'Health sources',
+  updated: 'Estimates, not medical advice',
+  webUrl: 'https://sites.google.com/view/setcraft-legal',
+  sections: [
+    LegalSection('Calorie targets', [
+      LegalBlock.p(
+          'Calorie targets start from the Mifflin-St Jeor equation, multiplied by an activity factor and adjusted for your goal. They are estimates, not measured energy expenditure.'),
+      LegalBlock.link(
+          'Mifflin et al. (1990), resting energy expenditure equation',
+          'https://pubmed.ncbi.nlm.nih.gov/2305711/'),
+    ]),
+    LegalSection('Protein targets', [
+      LegalBlock.p(
+          'Protein targets use 1.6 to 1.8 g per kg of body weight, limited to 30% of calories. Remaining calories are divided between fat and carbohydrate.'),
+      LegalBlock.link(
+          'ISSN Position Stand (2017), protein and exercise',
+          'https://pubmed.ncbi.nlm.nih.gov/28642676/'),
+    ]),
+    LegalSection('Medical disclaimer', [
+      LegalBlock.p(
+          'Setcraft provides general fitness information and is not a medical service. Consult a doctor before making medical decisions or starting a new diet or training plan.'),
+    ]),
+  ],
+);

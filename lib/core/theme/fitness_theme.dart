@@ -41,6 +41,9 @@ class FitnessTheme extends StatelessWidget {
               color: Colors.white,
               linearTrackColor: Color(0x14FFFFFF),
               circularTrackColor: Color(0x14FFFFFF)),
+          // Cards already have an edge; hide the default expanded-tile lines.
+          expansionTileTheme: theme.expansionTileTheme
+              .copyWith(shape: const Border(), collapsedShape: const Border()),
           scaffoldBackgroundColor: canvas,
           canvasColor: canvas,
           appBarTheme: theme.appBarTheme.copyWith(

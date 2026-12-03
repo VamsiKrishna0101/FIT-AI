@@ -665,6 +665,7 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
       onTap: () async {
         await Navigator.of(context).push(AppPageRoute<void>(
             builder: (_) => ExerciseLibraryView(
+                browseSelect: true,
                 onExerciseAdded: () => _load(refresh: true))));
         await _load();
       },

@@ -68,6 +68,10 @@ void main() {
     // 1. Verify Warm-up header is visible
     expect(find.text('Warm-up'), findsOneWidget);
 
+    expect(tester.widget<ExpansionTile>(find.byType(ExpansionTile).first).shape,
+        const Border(),
+        reason: 'No divider line inside the warm-up card');
+
     // 2. Verify the primary footer button says "Complete warm-up"
     final footerButton = find.widgetWithText(FilledButton, 'Complete warm-up');
     expect(footerButton, findsOneWidget);

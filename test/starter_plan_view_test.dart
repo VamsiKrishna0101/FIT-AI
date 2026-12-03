@@ -228,23 +228,6 @@ class TrialService extends SubscriptionService {
   }
 
   @override
-  Future<Map<String, dynamic>> loadPricing() async {
-    pricingLoads++;
-    return {
-      'countryCode': 'GB',
-      'countries': [
-        {
-          'code': 'GB',
-          'name': 'United Kingdom',
-          'currency': 'GBP',
-          'monthly': 9.99,
-          'annual': 59.99
-        },
-      ]
-    };
-  }
-
-  @override
   Future<void> startTrial() async {
     starts++;
     if (fail) {

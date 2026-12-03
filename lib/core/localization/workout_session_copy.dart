@@ -21,6 +21,16 @@ const _copy = <String, List<String>>{
     'Nessuna serie registrata'
   ],
   'Set': ['Satz', 'Série', 'Set', 'Sett', 'Sæt', 'Set', 'Serie', 'Serie'],
+  "Log {count} sets": [
+    "{count} Sätze erfassen",
+    "Enregistrer {count} séries",
+    "Logga {count} set",
+    "Registrer {count} sett",
+    "Registrer {count} sæt",
+    "{count} sets registreren",
+    "Registrar {count} series",
+    "Registra {count} serie"
+  ],
   "Log set {number}": [
     "Satz {number} erfassen",
     "Enregistrer la série {number}",

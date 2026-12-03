@@ -1,23 +1,31 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/fitness_theme.dart';
+import '../../../core/components/filter_choices.dart';
 import '../models/exercise_catalog_page.dart';
 import '../models/exercise_library_copy.dart';
 
 class ExerciseFilterSelection {
-  final String? bodyPart, equipment, mediaGender;
+  final String? bodyPart, equipment, mediaGender, difficulty;
   const ExerciseFilterSelection(
-      this.bodyPart, this.equipment, this.mediaGender);
+      this.bodyPart, this.equipment, this.mediaGender, this.difficulty);
+}
+
+class ExerciseFilterOptions {
+  final List<ExerciseFilterOption> bodyParts, equipment;
+  const ExerciseFilterOptions(
+      [this.bodyParts = const [], this.equipment = const []]);
 }
 
 class ExerciseFiltersSheet extends StatefulWidget {
   const ExerciseFiltersSheet(
       {super.key,
-      required this.bodyParts,
-      required this.equipmentOptions,
-      required this.initial});
-  final List<ExerciseFilterOption> bodyParts, equipmentOptions;
+      required this.options,
+      required this.initial,
+      this.onPreview});
+  // Fills in while the sheet is open if the catalog is still on its way.
+  final ValueListenable<ExerciseFilterOptions> options;
   final ExerciseFilterSelection initial;
+  final ValueChanged<ExerciseFilterSelection>? onPreview;
   @override
   State<ExerciseFiltersSheet> createState() => _ExerciseFiltersSheetState();
 }
@@ -26,164 +34,84 @@ class _ExerciseFiltersSheetState extends State<ExerciseFiltersSheet> {
   late String? _bodyPart = widget.initial.bodyPart;
   late String? _equipment = widget.initial.equipment;
   late String? _mediaGender = widget.initial.mediaGender;
+  late String? _difficulty = widget.initial.difficulty;
   String copy(String text) => exerciseLibraryText(context, text);
+  ExerciseFilterSelection get _selection =>
+      ExerciseFilterSelection(_bodyPart, _equipment, _mediaGender, _difficulty);
 
-  Widget _choice(String label, String? value,
-      List<ExerciseFilterOption> options, ValueChanged<String?> onChanged) {
-    final choices = [
-      const ExerciseFilterOption('', 'All'),
-      if (value != null && !options.any((option) => option.value == value))
-        ExerciseFilterOption(value, value),
-      ...options
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(copy(label),
-          style: const TextStyle(fontSize: 11, color: FitnessTheme.muted)),
-      const SizedBox(height: 8),
-      DropdownButtonFormField<String>(
-        key: ValueKey('filter-$label-$value'),
-        initialValue: value ?? '',
-        isExpanded: true,
-        dropdownColor: FitnessTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        icon: const Icon(CupertinoIcons.chevron_down,
-            size: 12, color: FitnessTheme.silver),
-        decoration: InputDecoration(
-            filled: true,
-            fillColor: FitnessTheme.surface,
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: FitnessTheme.line, width: .7)),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: FitnessTheme.line, width: .7)),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 16)),
-        style: TextStyle(
-            fontSize: 14,
-            color: FitnessTheme.silver,
-            fontFamily: Theme.of(context).platform == TargetPlatform.iOS
-                ? 'CupertinoSystemText'
-                : 'Inter'),
-        items: choices
-            .map((option) => DropdownMenuItem(
-                value: option.value,
-                child:
-                    Text(copy(option.label), overflow: TextOverflow.ellipsis)))
-            .toList(),
-        onChanged: (value) =>
-            setState(() => onChanged(value == '' ? null : value)),
-      )
-    ]);
+  void _change(VoidCallback change) {
+    setState(change);
+    widget.onPreview?.call(_selection);
   }
 
+  Widget _choice(String label, String? value,
+          List<ExerciseFilterOption> options, ValueChanged<String?> onChanged) =>
+      FilterChoices(
+          title: copy(label),
+          value: value ?? '',
+          loading: options.isEmpty,
+          options: [
+            for (final option in [
+              const ExerciseFilterOption('', 'All'),
+              if (value != null &&
+                  !options.any((option) => option.value == value))
+                ExerciseFilterOption(value, value),
+              ...options
+            ])
+              FilterChoice(option.value, copy(option.label),
+                  key: ValueKey('filter-$label-${option.value}'))
+          ],
+          onChanged: (value) =>
+              _change(() => onChanged(value.isEmpty ? null : value)));
+
   @override
-  Widget build(BuildContext context) => FitnessTheme(
-          child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .88),
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                    padding:
-                        const EdgeInsetsDirectional.only(start: 18, end: 8),
-                    child: Row(children: [
-                      Expanded(
-                          child: Text(copy('Filters'),
-                              style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: -.5))),
-                      CloseButton(onPressed: () => Navigator.pop(context)),
-                    ])),
-                Flexible(
-                    child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _choice(
-                                  'Muscle group',
-                                  _bodyPart,
-                                  widget.bodyParts,
-                                  (value) => _bodyPart = value),
-                              const SizedBox(height: 18),
-                              _choice(
-                                  'Equipment',
-                                  _equipment,
-                                  widget.equipmentOptions,
-                                  (value) => _equipment = value),
-                              const SizedBox(height: 24),
-                              Text(copy('Demonstration'),
-                                  style: const TextStyle(
-                                      fontSize: 11, color: FitnessTheme.muted)),
-                              const SizedBox(height: 10),
-                              Wrap(spacing: 8, runSpacing: 8, children: [
-                                for (final entry in const {
-                                  '': 'Profile',
-                                  'male': 'Male',
-                                  'female': 'Female'
-                                }.entries)
-                                  ChoiceChip(
-                                      key: ValueKey('demo-filter-${entry.key}'),
-                                      label: Text(copy(entry.value)),
-                                      selected:
-                                          (_mediaGender ?? '') == entry.key,
-                                      showCheckmark: false,
-                                      selectedColor: FitnessTheme.silver,
-                                      labelStyle: TextStyle(
-                                          fontSize: 12,
-                                          color:
-                                              (_mediaGender ?? '') == entry.key
-                                                  ? FitnessTheme.canvas
-                                                  : FitnessTheme.silver),
-                                      onSelected: (_) => setState(() =>
-                                          _mediaGender = entry.key.isEmpty
-                                              ? null
-                                              : entry.key)),
-                              ]),
-                            ]))),
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FilledButton(
-                              onPressed: () => Navigator.pop(
-                                  context,
-                                  ExerciseFilterSelection(
-                                      _bodyPart, _equipment, _mediaGender)),
-                              style: FilledButton.styleFrom(
-                                  backgroundColor: FitnessTheme.silver,
-                                  foregroundColor: FitnessTheme.canvas,
-                                  minimumSize: const Size(double.infinity, 50),
-                                  padding: const EdgeInsets.all(14),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12))),
-                              child: Text(copy('Apply filters'),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      height: 1.3,
-                                      fontWeight: FontWeight.w600))),
-                          TextButton(
-                              onPressed: () => setState(() {
-                                    _bodyPart = null;
-                                    _equipment = null;
-                                    _mediaGender = null;
-                                  }),
-                              child: Text(copy('Reset filters'),
-                                  style: const TextStyle(
-                                      color: FitnessTheme.muted,
-                                      fontSize: 12))),
-                        ])),
-              ]),
-        ),
-      ));
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<ExerciseFilterOptions>(
+          valueListenable: widget.options,
+          builder: (context, options, _) => FilterSheetFrame(
+                  title: copy('Filters'),
+                  applyLabel: copy('Apply filters'),
+                  resetLabel: copy('Reset filters'),
+                  onApply: () => Navigator.pop(context, _selection),
+                  onReset: () => _change(() {
+                        _bodyPart = null;
+                        _equipment = null;
+                        _mediaGender = null;
+                        _difficulty = null;
+                      }),
+                  children: [
+                    FilterChoices(
+                        title: copy('Difficulty'),
+                        value: _difficulty ?? '',
+                        options: [
+                          for (final entry in const {
+                            '': 'All',
+                            'BEGINNER': 'Beginner',
+                            'INTERMEDIATE': 'Intermediate',
+                            'ADVANCED': 'Advanced'
+                          }.entries)
+                            FilterChoice(entry.key, copy(entry.value),
+                                key: ValueKey('filter-Difficulty-${entry.key}'))
+                        ],
+                        onChanged: (value) => _change(() =>
+                            _difficulty = value.isEmpty ? null : value)),
+                    _choice('Muscle group', _bodyPart, options.bodyParts,
+                        (value) => _bodyPart = value),
+                    _choice('Equipment', _equipment, options.equipment,
+                        (value) => _equipment = value),
+                    FilterChoices(
+                        title: copy('Demonstration'),
+                        value: _mediaGender ?? '',
+                        options: [
+                          for (final entry in const {
+                            '': 'Profile',
+                            'male': 'Male',
+                            'female': 'Female'
+                          }.entries)
+                            FilterChoice(entry.key, copy(entry.value),
+                                key: ValueKey('demo-filter-${entry.key}'))
+                        ],
+                        onChanged: (value) => _change(() =>
+                            _mediaGender = value.isEmpty ? null : value)),
+                  ]));
 }

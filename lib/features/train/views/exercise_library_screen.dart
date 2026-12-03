@@ -11,6 +11,7 @@ import '../components/add_exercise_sheet.dart';
 import '../components/exercise_thumbnail.dart';
 import '../components/exercise_filters_sheet.dart';
 import '../components/exercise_library_card.dart';
+import '../components/selected_exercises_strip.dart';
 import '../models/exercise_catalog_page.dart';
 import '../models/exercise_library_copy.dart';
 import '../models/workout_exercise_models.dart';
@@ -32,6 +33,8 @@ class ExerciseLibraryView extends StatefulWidget {
   final ValueChanged<WorkoutExerciseModel>? onSelect;
   final ValueChanged<List<WorkoutExerciseModel>>? onSelectMany;
   final ExercisePageLoader? pageLoader;
+  // Browsing with checkboxes: rows still open, ticked rows are added to today.
+  final bool browseSelect;
   // Kept for callers that select a dated workout; dates are never shown here.
   final String? workoutDate;
   const ExerciseLibraryView(
@@ -42,6 +45,7 @@ class ExerciseLibraryView extends StatefulWidget {
       this.onSelect,
       this.onSelectMany,
       this.pageLoader,
+      this.browseSelect = false,
       this.workoutDate});
   @override
   State<ExerciseLibraryView> createState() => _ExerciseLibraryViewState();
@@ -51,10 +55,12 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   final _search = TextEditingController(), _scroll = ScrollController();
   Timer? _debounce;
   List<WorkoutExerciseModel> _exercises = [];
-  List<ExerciseFilterOption> _bodyParts = [], _equipmentOptions = [];
+  final _options = ValueNotifier(const ExerciseFilterOptions());
+  // Everything seen on this screen, so a filter answers before the network.
+  final _known = <String, WorkoutExerciseModel>{};
   final _selected = <String, WorkoutExerciseModel>{};
   final _added = <String>{}, _adding = <String>{};
-  String? _bodyPart, _equipment, _mediaGender, _error, _moreError, _saveError;
+  String? _bodyPart, _equipment, _mediaGender, _difficulty, _error, _moreError, _saveError;
   String _lastSearch = '', _locale = '';
   int _page = 0, _totalPages = 0, _request = 0;
   bool _loading = true,
@@ -67,9 +73,19 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       widget.onSelectMany != null ||
       widget.addToWorkout != null;
   bool get _multiple =>
-      widget.onSelectMany != null || widget.addToWorkout != null;
+      widget.onSelectMany != null ||
+      widget.addToWorkout != null ||
+      widget.browseSelect;
+  bool get _selectable => _picker || widget.browseSelect;
+  bool get _footerVisible =>
+      _picker || (_selectable && (_selected.isNotEmpty || _committing));
+  bool get _live =>
+      widget.pageLoader == null && widget.initialExercises == null;
   bool get _filtered =>
-      _bodyPart != null || _equipment != null || _mediaGender != null;
+      _bodyPart != null ||
+      _equipment != null ||
+      _mediaGender != null ||
+      _difficulty != null;
   String copy(String text) => exerciseLibraryText(context, text);
 
   @override
@@ -80,7 +96,32 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     _scroll.addListener(_scrolled);
     LanguageManager.shared.addListener(_languageChanged);
     unawaited(_load());
+    if (_live) unawaited(_showCached());
   }
+
+  Future<void> _showCached() async {
+    final page = await WorkoutRepository.shared.cachedFirstExercisePage();
+    if (!mounted || page == null || _options.value.bodyParts.isNotEmpty) return;
+    _options.value = ExerciseFilterOptions(page.bodyParts, page.equipment);
+    _remember(page.exercises);
+    if (_loading && _exercises.isEmpty) {
+      setState(() => _exercises = _knownMatches());
+    }
+  }
+
+  void _remember(List<WorkoutExerciseModel> exercises) {
+    for (final exercise in exercises) {
+      _known[exercise.id] = exercise;
+    }
+  }
+
+  List<WorkoutExerciseModel> _knownMatches() => (_known.values
+          .where(_matches)
+          .map((e) => _mediaGender == null ? e : e.withDemo(_mediaGender!))
+          .toList()
+        ..sort((a, b) => a.displayName.compareTo(b.displayName)))
+      .take(_pageSize)
+      .toList();
 
   void _searchChanged() {
     final query = _search.text.trim();
@@ -99,6 +140,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       _loadingMore = false;
       _error = null;
       _moreError = null;
+      if (!debounce) _exercises = _knownMatches();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     if (debounce) {
@@ -116,6 +158,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     }
     _locale = locale;
     _exercises = [];
+    _known.clear();
     _selected.clear();
     _reload();
   }
@@ -134,6 +177,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           bodyPart: _bodyPart,
           equipment: _equipment,
           mediaGender: _mediaGender,
+          difficulty: _difficulty,
           forceRefresh: refresh);
     }
     final all = widget.initialExercises!;
@@ -173,16 +217,25 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         _exercises = result.exercises;
         _page = 1;
         _totalPages = result.exercises.isEmpty ? 1 : result.totalPages;
-        _bodyParts = result.bodyParts;
-        _equipmentOptions = result.equipment;
+        _remember(result.exercises);
         _loading = false;
       });
+      _options.value =
+          ExerciseFilterOptions(result.bodyParts, result.equipment);
     } catch (_) {
       if (mounted && request == _request) {
         setState(() {
           _loading = false;
-          _exercises = [];
-          _error = 'Could not load exercises.';
+          if (_live) _exercises = _knownMatches();
+          if (_live && _exercises.isNotEmpty) {
+            // Keep what is on this phone; Retry loads the first page again.
+            _page = 0;
+            _totalPages = 1;
+            _moreError = 'Could not load more exercises.';
+          } else {
+            _exercises = [];
+            _error = 'Could not load exercises.';
+          }
         });
       }
     }
@@ -223,6 +276,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           ..._exercises,
           ...result.exercises.where((e) => ids.add(e.id))
         ];
+        _remember(result.exercises);
         _page = next;
         _totalPages = result.exercises.isEmpty ? next : result.totalPages;
       });
@@ -247,6 +301,8 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     return (_mediaGender == null || exercise.hasDemo(_mediaGender!)) &&
         (_bodyPart == null || exercise.bodyPart == _bodyPart) &&
         (_equipment == null || exercise.equipment == _equipment) &&
+        (_difficulty == null ||
+            exercise.difficulty.toUpperCase() == _difficulty) &&
         (query.isEmpty ||
             [
               exercise.displayName,
@@ -259,7 +315,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   }
 
   void _toggle(WorkoutExerciseModel exercise) {
-    if (_committing || _handedOff || _loading || _added.contains(exercise.id)) {
+    if (_committing || _handedOff || _added.contains(exercise.id)) {
       return;
     }
     setState(() {
@@ -349,7 +405,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         return;
       }
       if (_selected.isEmpty) {
-        if (Navigator.of(context).canPop()) {
+        if (_picker && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -409,10 +465,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           side: BorderSide(color: FitnessTheme.line)),
       builder: (_) => ExerciseFiltersSheet(
-          bodyParts: _bodyParts,
-          equipmentOptions: _equipmentOptions,
+          options: _options,
+          onPreview: _warm,
           initial:
-              ExerciseFilterSelection(_bodyPart, _equipment, _mediaGender)),
+              ExerciseFilterSelection(
+              _bodyPart, _equipment, _mediaGender, _difficulty)),
     );
     if (!mounted || selection == null) {
       return;
@@ -421,17 +478,28 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       _bodyPart = selection.bodyPart;
       _equipment = selection.equipment;
       _mediaGender = selection.mediaGender;
+      _difficulty = selection.difficulty;
       if (_mediaGender != null) {
-        final available = _selected.values
-            .where((e) => e.hasDemo(_mediaGender!))
-            .map((e) => e.withDemo(_mediaGender!))
-            .toList();
-        _selected
-          ..clear()
-          ..addEntries(available.map((e) => MapEntry(e.id, e)));
+        // A filter narrows the list, never what was already picked.
+        _selected.updateAll((_, e) =>
+            e.hasDemo(_mediaGender!) ? e.withDemo(_mediaGender!) : e);
       }
     });
     _reload();
+  }
+
+  // Fetch while the sheet is still open, so Apply shows results right away.
+  void _warm(ExerciseFilterSelection selection) {
+    if (!_live) return;
+    unawaited(WorkoutRepository.shared
+        .getExercisePage(
+            pageSize: _pageSize,
+            search: _search.text.trim(),
+            bodyPart: selection.bodyPart,
+            equipment: selection.equipment,
+            mediaGender: selection.mediaGender,
+            difficulty: selection.difficulty)
+        .then<void>((_) {}, onError: (Object _) {}));
   }
 
   void _reset() {
@@ -440,6 +508,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       _bodyPart = null;
       _equipment = null;
       _mediaGender = null;
+      _difficulty = null;
     });
     _reload();
   }
@@ -461,6 +530,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     _scroll.removeListener(_scrolled);
     _scroll.dispose();
     _debounce?.cancel();
+    _options.dispose();
     super.dispose();
   }
 
@@ -528,9 +598,10 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       key: ValueKey('exercise-${exercise.id}'),
       exercise: exercise,
       picker: _picker,
+      selectable: _selectable,
       selected: _selected.containsKey(exercise.id),
       added: _added.contains(exercise.id),
-      enabled: !_committing && !_loading && !_handedOff,
+      enabled: !_committing && !_handedOff,
       onOpen: () => _open(exercise),
       onToggle: () => _toggle(exercise));
 
@@ -556,9 +627,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
             TextButton(
                 onPressed: () => _load(refresh: true),
                 child: Text(copy('Retry')))
-          else if (_bodyPart != null ||
-              _equipment != null ||
-              _mediaGender != null)
+          else if (_filtered)
             TextButton(onPressed: _reset, child: Text(copy('Reset filters')))
           else if (_search.text.isNotEmpty)
             TextButton(
@@ -652,9 +721,14 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           ),
           body: SafeArea(
               top: false,
-              bottom: !_picker,
+              bottom: !_footerVisible,
               child: Column(children: [
                 _toolbar(),
+                if (_selectable)
+                  SelectedExercisesStrip(
+                      exercises: _selected.values.toList(),
+                      onRemove:
+                          _committing || _handedOff ? null : _toggle),
                 SizedBox(
                     height: 1,
                     child: _loading && _exercises.isNotEmpty
@@ -715,7 +789,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ),
                 )),
               ])),
-          bottomNavigationBar: _picker ? _selectionFooter() : null,
+          bottomNavigationBar: _footerVisible ? _selectionFooter() : null,
         ),
       ));
 }

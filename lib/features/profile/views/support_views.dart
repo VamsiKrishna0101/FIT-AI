@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -172,7 +173,9 @@ class _HelpSupportViewState extends State<HelpSupportView> {
               SettingsNotice('Manage billing in Settings → Setcraft Premium.'),
             ]),
         SettingsGroup(dividerIndent: 16, children: [
-          SettingsRow(
+          // iOS uses only Apple's own review prompt.
+          if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)
+            SettingsRow(
               title: 'Rate Setcraft',
               subtitle: 'Share your feedback or rate on the store',
               onTap: () => RateAppModal.show(context)),
@@ -182,6 +185,13 @@ class _HelpSupportViewState extends State<HelpSupportView> {
                   'support@setcraft.fit',
               onTap: () => _link(
                   'mailto:${(_config['supportEmail'] as String?) ?? 'support@setcraft.fit'}')),
+          SettingsRow(
+              title: 'Health sources',
+              onTap: () => Navigator.push(
+                  context,
+                  AppPageRoute<void>(
+                      page:
+                          const LegalDocumentView(document: healthSources)))),
           SettingsRow(
               title: 'Terms of Use',
               onTap: () => Navigator.push(

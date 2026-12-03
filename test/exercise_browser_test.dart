@@ -17,6 +17,7 @@ import 'exercise_thumbnail_test.dart' show LocalPosterCache;
 WorkoutExerciseModel exercise(int i) => WorkoutExerciseModel.fromJson({
       'id': 'item-$i',
       'name': 'Exercise ${i.toString().padLeft(3, '0')}',
+      'difficulty': i % 4 == 0 ? 'BEGINNER' : 'ADVANCED',
       'bodyPart': i.isEven ? 'Chest' : 'Back',
       'target': i.isEven ? 'pectorals' : 'lats',
       'equipment': i.isEven ? 'Dumbbell' : 'Bodyweight',
@@ -208,11 +209,40 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('add-exercise-item-60')));
     await tester.pumpAndSettle();
     expect(find.text('Add 2 exercises'), findsOneWidget);
+    // Picks stay at the top while searching and can be removed there.
+    expect(find.byKey(const ValueKey('selected-exercise-item-0')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('selected-exercise-item-60')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add 1 exercise'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('add-exercise-item-60')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm-exercise-selection')));
     await tester.tap(find.byKey(const ValueKey('confirm-exercise-selection')));
     await tester.pumpAndSettle();
     expect(submits, 1);
     expect(selected!.map((e) => e.id), ['item-0', 'item-60']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Browsing can tick several exercises without leaving the list',
+      (tester) async {
+    phone(tester);
+    await tester.pumpWidget(app(ExerciseLibraryView(
+        onExerciseAdded: () {},
+        browseSelect: true,
+        initialExercises: List.generate(8, exercise))));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('confirm-exercise-selection')), findsNothing);
+    for (final i in [0, 2, 3]) {
+      await tester.tap(find.byKey(ValueKey('add-exercise-item-$i')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Add 3 exercises'), findsOneWidget);
+    expect(find.byKey(const ValueKey('selected-exercises')), findsOneWidget);
+    await capture(tester, 'exercise-browser-selected');
     expect(tester.takeException(), isNull);
   });
 
@@ -261,6 +291,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('demo-filter-female')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('demo-filter-female')));
     await capture(tester, 'exercise-browser-filters-large');
     await tester.tap(find.text('Filter anwenden'));
@@ -290,13 +323,11 @@ void main() {
     expect(find.byKey(const ValueKey('exercise-filters-active')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('exercise-filters')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chest').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dumbbell').last);
+    await tester.tap(find.byKey(const ValueKey('filter-Difficulty-BEGINNER')));
+    await tester
+        .tap(find.byKey(const ValueKey('filter-Muscle group-Chest')));
+    await tester
+        .tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
     await tester.pumpAndSettle();
     await capture(tester, 'exercise-filters-consolidated');
     await tester.tap(find.text('Apply filters'));
@@ -304,6 +335,8 @@ void main() {
     expect(
         find.byKey(const ValueKey('exercise-filters-active')), findsOneWidget);
     expect(find.text('Exercise 001'), findsNothing);
+    expect(find.text('Exercise 002'), findsNothing);
+    expect(find.text('Exercise 004'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(
         tester

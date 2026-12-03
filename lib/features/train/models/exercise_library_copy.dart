@@ -3,6 +3,46 @@ import '../../../core/localization/fitness_copy.dart';
 
 const _locales = ['de', 'fr', 'sv', 'no', 'da', 'nl', 'es', 'it'];
 const _copy = <String, List<String>>{
+  'Difficulty': [
+    'Niveau',
+    'Niveau',
+    'Nivå',
+    'Nivå',
+    'Niveau',
+    'Niveau',
+    'Nivel',
+    'Livello'
+  ],
+  'Beginner': [
+    'Anfänger',
+    'Débutant',
+    'Nybörjare',
+    'Nybegynner',
+    'Begynder',
+    'Beginner',
+    'Principiante',
+    'Principiante'
+  ],
+  'Intermediate': [
+    'Mittelstufe',
+    'Intermédiaire',
+    'Medel',
+    'Middels',
+    'Øvet',
+    'Gemiddeld',
+    'Intermedio',
+    'Intermedio'
+  ],
+  'Advanced': [
+    'Fortgeschritten',
+    'Avancé',
+    'Avancerad',
+    'Avansert',
+    'Avanceret',
+    'Gevorderd',
+    'Avanzado',
+    'Avanzato'
+  ],
   'Add {count} exercise': [
     '{count} Übung hinzufügen',
     'Ajouter {count} exercice',

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -173,13 +174,17 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The next set cannot be logged while resting; skipping the rest unlocks it.
+/// Logging is never blocked by the rest timer; it can also be skipped.
 Future<void> skipRestAfterGate(WidgetTester tester) async {
   FilledButton primary() => tester.widget<FilledButton>(
       find.byKey(const ValueKey('workout-primary-action')));
   expect(find.byKey(const ValueKey('minimized-rest-timer')), findsOneWidget);
-  expect(primary().onPressed, isNull,
-      reason: 'Log set stays disabled during rest');
+  expect(primary().onPressed, isNotNull,
+      reason: 'Log set stays available during rest');
+  expect(find.byKey(const ValueKey('rest-countdown')), findsOneWidget,
+      reason: 'Logging opens the rest timer');
+  await tester.tap(find.byTooltip('Minimize timer'));
+  await settle(tester);
   await tester.tap(find.descendant(
       of: find.byKey(const ValueKey('minimized-rest-timer')),
       matching: find.text('Skip rest')));
@@ -417,6 +422,44 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('One tap logs every filled row at once, ready to finish',
+      (tester) async {
+    await tester.pumpWidget(screen(adapter.day));
+    await settle(tester);
+    for (var number = 1; number <= 3; number++) {
+      await tester.scrollUntilVisible(
+          find.byKey(ValueKey('set-weight-$number')), 200,
+          scrollable: find
+              .byWidgetPredicate((widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down)
+              .last);
+      await tester.enterText(find.byKey(ValueKey('set-weight-$number')), '20');
+      await tester.pump();
+    }
+    expect(find.text('Log 3 sets'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('workout-primary-action')));
+    await tester.pump();
+    // The screen moves on before the server answers.
+    expect(find.byIcon(CupertinoIcons.checkmark), findsNWidgets(3));
+    expect(find.text('Log 3 sets'), findsNothing);
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
+    expect(find.text('Next exercise'), findsOneWidget);
+    await settle(tester);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await settle(tester);
+    expect(adapter.writes.where((request) => request.method == 'PUT'),
+        hasLength(3));
+    // Tapping a logged row never turns the button into a second save.
+    await tester.ensureVisible(find.byKey(const ValueKey('set-select-1')));
+    await tester.tap(find.byKey(const ValueKey('set-select-1')));
+    await settle(tester);
+    expect(find.text('Save changes'), findsNothing);
+    expect(find.text('Next exercise'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Bodyweight uses reps-only entry and finishes without a load',
       (tester) async {
     adapter.day = sample(bodyweight: true);
