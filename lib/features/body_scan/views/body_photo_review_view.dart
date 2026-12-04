@@ -9,6 +9,8 @@ import '../../../core/localization/fitness_text.dart';
 import '../../../core/navigation/onboarding_page_route.dart';
 import '../../../core/theme/ds_motion.dart';
 import '../../../core/theme/fitness_theme.dart';
+import '../../profile/legal/legal_content.dart';
+import '../../profile/views/legal_document_view.dart';
 import '../repositories/body_assessment_repository.dart';
 import 'body_estimate_view.dart';
 import 'widgets/physique_photo_stage.dart';
@@ -297,12 +299,33 @@ class _BodyPhotoReviewViewState extends State<BodyPhotoReviewView> {
                         title: const FitnessText(
                             'I agree to AI analysis of these photos.',
                             style: TextStyle(fontSize: 13)),
-                        subtitle: const FitnessText(
-                            'Photos are sent to our server and AI provider. The review is separate from your workout plan.',
-                            style: TextStyle(
-                                fontSize: 11,
-                                height: 1.5,
-                                color: FitnessTheme.muted))),
+                        // App Review 5.1.2(i): say who receives the photos
+                        // and link the policy before the person agrees.
+                        subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const FitnessText(
+                                  'Your photos are sent to OpenAI, a third-party AI service, only to create this review. They are not used to train AI models. The review is separate from your workout plan.',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      height: 1.5,
+                                      color: FitnessTheme.muted)),
+                              TextButton(
+                                  key: const ValueKey(
+                                      'photo-analysis-privacy-policy'),
+                                  style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(0, 36),
+                                      alignment: Alignment.centerLeft),
+                                  onPressed: () => Navigator.push(
+                                      context,
+                                      AppPageRoute<void>(
+                                          page: const LegalDocumentView(
+                                              document: privacyPolicy))),
+                                  child: const FitnessText(
+                                      'Read the Privacy Policy',
+                                      style: TextStyle(fontSize: 12))),
+                            ])),
                     if (_error != null)
                       Padding(
                           padding: const EdgeInsets.only(top: 12),

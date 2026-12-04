@@ -284,16 +284,23 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                     letterSpacing: -.8,
                                                     fontWeight:
                                                         FontWeight.w600)),
-                                            if (trial) ...[
-                                              const SizedBox(height: 26),
-                                              const _TrialTimeline(),
-                                            ] else if (!unlocked) ...[
+                                            // App Review 3.1.2(c): always say
+                                            // what each subscription period
+                                            // includes, also when a trial is
+                                            // offered.
+                                            if (!unlocked) ...[
                                               const SizedBox(height: 20),
-                                              for (final benefit in [
-                                                'Personalized weekly plans',
-                                                'Exercise guidance and workout tracking',
-                                                'Your progress, over time'
-                                              ])
+                                              const FitnessText(
+                                                  "What's included",
+                                                  key: ValueKey(
+                                                      'membership-included'),
+                                                  style: TextStyle(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w600)),
+                                              const SizedBox(height: 12),
+                                              for (final benefit in
+                                                  membershipBenefits)
                                                 Padding(
                                                     padding:
                                                         const EdgeInsets.only(
@@ -315,6 +322,18 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                                       height:
                                                                           1.4))),
                                                     ])),
+                                              const SizedBox(height: 2),
+                                              const FitnessText(
+                                                  'Every monthly or yearly period includes full access to all of the above.',
+                                                  style: TextStyle(
+                                                      fontSize: 12,
+                                                      height: 1.4,
+                                                      color:
+                                                          FitnessTheme.muted)),
+                                            ],
+                                            if (trial) ...[
+                                              const SizedBox(height: 26),
+                                              const _TrialTimeline(),
                                             ],
                                             if (unlocked) ...[
                                               const SizedBox(height: 16),
@@ -554,6 +573,14 @@ class _SubscriptionViewState extends State<SubscriptionView> {
   }
 }
 
+/// What a Setcraft membership unlocks, shown on the paywall for every plan.
+const membershipBenefits = [
+  'Weekly training plans built for your goal',
+  'Guided workouts with set, rep and weight logging',
+  'Nutrition, calorie and water tracking',
+  'Body scans and progress charts',
+];
+
 class _PlanChoice extends StatelessWidget {
   final String interval;
   final MembershipOffer offer;
@@ -616,6 +643,19 @@ class _PlanChoice extends StatelessWidget {
                                     ? Colors.white
                                     : FitnessTheme.muted)
                           ]),
+                          // App Review 3.1.2: show the auto-renewing
+                          // subscription's name as set in the store.
+                          if (offer.product.title.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(offer.product.title.trim(),
+                                key: ValueKey('membership-$interval-title'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    height: 1.3,
+                                    color: FitnessTheme.muted)),
+                          ],
                           const SizedBox(height: 8),
                           Wrap(
                               crossAxisAlignment: WrapCrossAlignment.center,
@@ -634,8 +674,8 @@ class _PlanChoice extends StatelessWidget {
                           const SizedBox(height: 5),
                           FitnessText(
                               annual
-                                  ? '{price}/month, billed yearly'
-                                  : 'Billed monthly',
+                                  ? 'Full access for 12 months · {price}/month, billed yearly'
+                                  : 'Full access for 1 month · billed monthly',
                               values: {'price': month},
                               style: const TextStyle(
                                   fontSize: 12,

@@ -63,8 +63,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(app(social: UnconfiguredSocial()));
     await tester.pumpAndSettle();
-    final buttons =
-        tester.widgetList<OutlinedButton>(find.byType(OutlinedButton));
+    // Apple uses the HIG white filled button; Google stays outlined.
+    final buttons = <ButtonStyleButton>[
+      ...tester.widgetList<ElevatedButton>(find.byType(ElevatedButton)),
+      ...tester.widgetList<OutlinedButton>(find.byType(OutlinedButton)),
+    ];
     expect(buttons.length, 2);
     expect(buttons.every((button) => button.onPressed == null), isTrue);
     expect(find.text('Coming soon'), findsOneWidget);

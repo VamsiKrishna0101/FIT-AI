@@ -407,7 +407,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('14 days free, then €99.99/year. Auto-renews.'), findsOneWidget);
     expect(find.text('Not now'), findsNothing);
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    // 4 membership benefits + the Day 14 trial timeline step.
+    expect(find.byIcon(Icons.check_rounded), findsNWidgets(5));
     expect(find.byIcon(Icons.remove_rounded), findsNothing);
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('membership-monthly')), 150,
@@ -458,7 +459,14 @@ void main() {
     expect(find.text('Today:'), findsNothing);
     expect(find.text('Day 14:'), findsNothing);
     expect(find.text('Start my 14-day trial'), findsOneWidget);
-    expect(find.text('Choose your membership'), findsOneWidget);
+    // App Review 3.1.2(c): what the subscription includes is shown even
+    // when a free trial is offered.
+    expect(find.text("What's included"), findsOneWidget);
+    expect(find.text('Weekly training plans built for your goal'),
+        findsOneWidget);
+    expect(
+        find.text('Choose your membership', skipOffstage: false),
+        findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.text('We couldn’t load your plans.'), findsNothing);
   });

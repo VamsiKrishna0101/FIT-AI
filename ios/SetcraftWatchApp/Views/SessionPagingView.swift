@@ -35,12 +35,15 @@ struct SessionPagingView: View {
                     Image(systemName: "figure.strengthtraining.traditional")
                         .font(.system(size: 32))
                         .foregroundColor(Color(red: 0.4, green: 0.85, blue: 0.69))
-                    Text("No Active Workout")
+                    Text("Ready to train")
                         .font(.headline)
-                    Text("Start a workout on your iPhone to mirror here.")
+                    // Tell people (and App Review) exactly how to begin:
+                    // this companion app mirrors a workout started on iPhone.
+                    Text("On iPhone, open Setcraft, go to Train and tap Start workout. Your sets, rest timer and heart rate appear here.")
                         .font(.caption2)
                         .foregroundColor(.gray)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal)
                 }
             }

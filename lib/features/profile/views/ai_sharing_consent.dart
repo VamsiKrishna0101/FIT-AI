@@ -66,7 +66,7 @@ Future<bool> showAiSharingNotice(BuildContext context,
                         color: FitnessTheme.silver, height: 1.5)),
                 const SizedBox(height: 12),
                 const FitnessText(
-                    'Photos and Apple Health or Health Connect data are never sent.',
+                    'Apple Health or Health Connect data and photos are never sent for plan generation. Body scan photos are analyzed only if you agree separately for that scan.',
                     style: TextStyle(color: FitnessTheme.muted, height: 1.5)),
                 const SizedBox(height: 12),
                 const FitnessText(

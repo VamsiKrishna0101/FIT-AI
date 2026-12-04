@@ -511,36 +511,77 @@ class _ProviderButton extends StatelessWidget {
   final bool apple, configured;
   final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    if (apple) return _appleButton();
+    return _googleButton();
+  }
+
+  // Sign in with Apple, HIG "white" style: solid white button with the black
+  // Apple logo and title, so it reads clearly as a button on a dark screen.
+  Widget _appleButton() => Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: ElevatedButton(
+        onPressed: configured ? onPressed : null,
+        style: ElevatedButton.styleFrom(
+            elevation: 0,
+            foregroundColor: Colors.black,
+            backgroundColor: Colors.white,
+            disabledForegroundColor: Colors.black,
+            disabledBackgroundColor: Colors.white.withValues(alpha: 0.6),
+            minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12))),
+        child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.apple, size: 22, color: Colors.black),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontFamily: null,
+                        color: Colors.black,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2)),
+              ),
+            ]),
+      ));
+
+  Widget _googleButton() => Semantics(
+      button: true,
       label: title,
       child: OutlinedButton(
         onPressed: configured ? onPressed : null,
         style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             disabledForegroundColor: const Color(0xFFA6A6A6),
-            backgroundColor: const Color(0xFF111111),
-            side: const BorderSide(color: Color(0xFF303030)),
+            backgroundColor: const Color(0xFF1C1C1E),
+            side: const BorderSide(color: Color(0xFF5A5A5E)),
             minimumSize: const Size(0, 52),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16))),
+                borderRadius: BorderRadius.circular(12))),
         child: Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             runSpacing: 4,
             children: [
-              if (apple)
-                const Icon(Icons.apple, size: 21)
-              else
-                Image.asset('assets/branding/google_g_logo.png',
-                    width: 19,
-                    height: 19,
-                    cacheWidth: 57,
-                    excludeFromSemantics: true),
+              Image.asset('assets/branding/google_g_logo.png',
+                  width: 19,
+                  height: 19,
+                  cacheWidth: 57,
+                  excludeFromSemantics: true),
               Text(title,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w500)),
+                      fontSize: 15, fontWeight: FontWeight.w500)),
             ]),
       ));
 }

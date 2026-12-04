@@ -165,7 +165,6 @@ class _HealthConnectionViewState extends State<HealthConnectionView>
     final provider = service.currentProvider;
     final unsupported =
         service.currentState == HealthConnectionState.unsupported;
-    final name = provider.displayName;
     final data = service.lastSnapshot;
     return FitnessTheme(
         child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -220,7 +219,7 @@ class _HealthConnectionViewState extends State<HealthConnectionView>
                                   padding:
                                       const EdgeInsets.fromLTRB(20, 24, 20, 20),
                                   children: [
-                            const FitnessText('Connect your health',
+                            const FitnessText('Health data',
                                 style: TextStyle(
                                     fontSize: 28,
                                     fontWeight: FontWeight.w600,
@@ -230,7 +229,7 @@ class _HealthConnectionViewState extends State<HealthConnectionView>
                             FitnessText(
                                 unsupported
                                     ? 'Health sync unavailable. You can log manually.'
-                                    : 'Daily activity and sleep.',
+                                    : 'Setcraft can read your activity and sleep to show daily progress and recovery. On the next screen you choose exactly what to share.',
                                 style: const TextStyle(
                                     fontSize: 14,
                                     color: FitnessTheme.muted,
@@ -408,9 +407,11 @@ class _HealthConnectionViewState extends State<HealthConnectionView>
                                   title: service.currentState ==
                                           HealthConnectionState.needsInstall
                                       ? 'Install / update Health Connect'
-                                      : service.enabled
-                                          ? 'Review sharing choices'
-                                          : 'Connect $name',
+                                      // App Review 5.1.1(iv): the button shown
+                                      // before the system Health permission
+                                      // sheet must be neutral ("Continue"),
+                                      // never "Connect Apple Health".
+                                      : 'Continue',
                                   onPressed:
                                       _busy || _initializing ? null : _connect,
                                   isLoading: _busy || _initializing),

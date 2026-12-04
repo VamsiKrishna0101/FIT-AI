@@ -87,7 +87,7 @@ const privacyPolicy = LegalDocument(
       LegalBlock.bullet(
           'What is shared: your training preferences, goals, equipment, food preferences and recent workout and meal logs.'),
       LegalBlock.bullet(
-          'Never shared: photos, Apple Health or Health Connect data, and sensitive identity data.'),
+          'Never shared for plan generation: photos, Apple Health or Health Connect data, and sensitive identity data.'),
       LegalBlock.bullet(
           'Your data is used only to create your recommendations and is never used to train public AI models.'),
       LegalBlock.bullet(
@@ -105,12 +105,24 @@ const privacyPolicy = LegalDocument(
       LegalBlock.bullet(
           'Tokens expire after 7, 30 or 90 days and you can revoke them anytime. We keep a 30-day log of token use (tool, outcome and time, not the data returned), included in your data export.'),
     ]),
+    LegalSection('AI Photo Review', [
+      LegalBlock.p(
+          'Body scan photo review is optional. Photos are analyzed only when you tick "I agree to AI analysis of these photos" for that scan.'),
+      LegalBlock.bullet(
+          'Who receives it: OpenAI, a third-party AI service provider, through its API.'),
+      LegalBlock.bullet(
+          'What is shared: only the photos you choose for that scan and your app language. Body proportions are measured on our own servers.'),
+      LegalBlock.bullet(
+          'Photos are used only to create your review and are never used to train AI models. Apple Health or Health Connect data is never included.'),
+      LegalBlock.bullet(
+          'If you choose not to save photos, they are not stored after the review. You can delete saved photos anytime in the app.'),
+    ]),
     LegalSection('Photos & Camera', [
       LegalBlock.p(
           'Setcraft asks for camera or photo access only when you take or choose a progress photo, or attach a screenshot to a support request.'),
       LegalBlock.bullet('Camera and photo access are optional.'),
       LegalBlock.bullet(
-          'Your photos stay private to your account and are never shared publicly or used for AI training.'),
+          'Your photos stay private to your account and are never shared publicly or used for AI training. They are sent to an AI provider only for AI Photo Review, with your consent for that scan.'),
       LegalBlock.bullet('You can delete saved photos anytime in the app.'),
     ]),
     LegalSection('Data Retention & Deletion', [
@@ -132,7 +144,8 @@ const privacyPolicy = LegalDocument(
           'Google Firebase: Apple and Google sign-in, and push notifications.'),
       LegalBlock.bullet(
           'RevenueCat, Apple App Store and Google Play: subscriptions. We never receive your card details.'),
-      LegalBlock.bullet('OpenAI: AI plan generation, only with your consent.'),
+      LegalBlock.bullet(
+          'OpenAI: AI plan generation and AI photo review, only with your consent.'),
       LegalBlock.bullet(
           'Anthropic or another AI assistant you connect: only data you allow through an access token.'),
     ]),
@@ -216,6 +229,10 @@ const healthSources = LegalDocument(
       LegalBlock.link(
           'ISSN Position Stand (2017), protein and exercise',
           'https://pubmed.ncbi.nlm.nih.gov/28642676/'),
+    ]),
+    LegalSection('Body scan estimates', [
+      LegalBlock.p(
+          'Body scan shoulder, chest and waist values describe photo outlines and alignment, not tape measurements. V-taper is shoulder span divided by visible waist width. Definition is a subjective AI visual rating. Photos do not measure body fat, muscle mass or strength: those values come only from readings you enter, such as a scale, calipers or a DEXA report.'),
     ]),
     LegalSection('Medical disclaimer', [
       LegalBlock.p(

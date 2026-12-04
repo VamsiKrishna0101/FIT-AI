@@ -614,6 +614,8 @@ void main() {
         false);
     expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
         false);
+    await tester.ensureVisible(find.byKey(const ValueKey('save-scan-photos')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save-scan-photos')));
     await tester.pumpAndSettle();
     expect(

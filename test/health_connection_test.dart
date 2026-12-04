@@ -497,7 +497,7 @@ void main() {
                           service: service,
                           onComplete: () => completed = true))))));
       await tester.pumpAndSettle();
-      final connect = find.text('Connect Health Connect');
+      final connect = find.text('Continue');
       final later = find.text('Set up later');
       expect(find.byType(LiquidChromeButton), findsOneWidget);
       expect(connect.hitTestable(), findsOneWidget);
