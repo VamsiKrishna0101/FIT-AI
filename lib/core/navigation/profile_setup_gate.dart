@@ -10,6 +10,7 @@ import '../cache/cache_scope.dart';
 import '../components/liquid_chrome_button.dart';
 import '../localization/fitness_text.dart';
 import '../network/api_client.dart';
+import '../storage/secure_session_store.dart';
 import '../theme/fitness_theme.dart';
 import 'onboarding_page_route.dart';
 
@@ -18,9 +19,16 @@ import 'onboarding_page_route.dart';
 class ProfileSetupGate extends StatefulWidget {
   final Widget child;
   final Future<bool> Function()? checkProfile;
+
+  /// Signs out before the login form opens; defaults to the full sign-out.
+  final Future<void> Function()? signOut;
   final Widget? setup;
   const ProfileSetupGate(
-      {super.key, required this.child, this.checkProfile, this.setup});
+      {super.key,
+      required this.child,
+      this.checkProfile,
+      this.signOut,
+      this.setup});
 
   @override
   State<ProfileSetupGate> createState() => _ProfileSetupGateState();
@@ -73,12 +81,20 @@ class _ProfileSetupGateState extends State<ProfileSetupGate> {
     return _Problem.unavailable;
   }
 
-  Future<void> _signInAgain() async {
+  /// Log in: sign out of the dead session and open the login form.
+  Future<void> _logIn() async {
     setState(() => _busy = true);
     try {
-      await SettingsRepository().signOut();
+      // Push cleanup goes over the network; a slow connection must not keep
+      // the member waiting on this screen.
+      await (widget.signOut ?? SettingsRepository().signOut)()
+          .timeout(const Duration(seconds: 5));
     } catch (_) {
-      // Signing in again replaces any credentials left on the device.
+      try {
+        await SecureSessionStore.shared.clear();
+      } catch (_) {
+        // Logging in replaces any credentials left on the device.
+      }
     }
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -91,10 +107,7 @@ class _ProfileSetupGateState extends State<ProfileSetupGate> {
     final problem = _problem;
     if (problem != null) {
       return _ProblemView(
-          problem: problem,
-          busy: _busy,
-          onRetry: _load,
-          onSignIn: _signInAgain);
+          problem: problem, busy: _busy, onRetry: _load, onSignIn: _logIn);
     }
     return switch (_hasProfile) {
       true => widget.child,
@@ -120,8 +133,8 @@ class _ProblemView extends StatelessWidget {
     final (icon, title, body) = switch (problem) {
       _Problem.sessionEnded => (
           Icons.lock_outline_rounded,
-          'Please sign in again',
-          'Your session has ended. Sign in to pick up where you left off.'
+          'Please log in again',
+          'Your session has ended. Log in to pick up where you left off.'
         ),
       _Problem.offline => (
           Icons.wifi_off_rounded,
@@ -204,7 +217,7 @@ class _ProblemView extends StatelessWidget {
                                             key: const ValueKey(
                                                 'profile-problem-action'),
                                             title:
-                                                ended ? 'Sign in' : 'Try again',
+                                                ended ? 'Log in' : 'Try again',
                                             pill: true,
                                             solid: true,
                                             showArrow: false,
@@ -218,15 +231,14 @@ class _ProblemView extends StatelessWidget {
                                         if (!ended)
                                           TextButton(
                                               key: const ValueKey(
-                                                  'profile-problem-sign-in'),
+                                                  'profile-problem-log-in'),
                                               style: TextButton.styleFrom(
                                                   foregroundColor:
                                                       FitnessTheme.muted,
                                                   minimumSize:
                                                       const Size(44, 44)),
                                               onPressed: busy ? null : onSignIn,
-                                              child: const FitnessText(
-                                                  'Sign in again',
+                                              child: const FitnessText('Log in',
                                                   style:
                                                       TextStyle(fontSize: 13))),
                                       ])),

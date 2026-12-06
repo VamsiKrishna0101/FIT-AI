@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:setcraft/core/navigation/profile_setup_gate.dart';
 import 'package:setcraft/core/network/api_client.dart';
 import 'package:setcraft/core/storage/onboarding_draft.dart';
+import 'package:setcraft/core/storage/secure_session_store.dart';
 import 'package:setcraft/features/auth/data/auth_repository.dart';
+import 'package:setcraft/features/auth/views/auth_view.dart';
 
 class _ProfileAdapter implements HttpClientAdapter {
   bool exists = false, failSave = false;
@@ -193,18 +195,39 @@ void main() {
     return session;
   }
 
-  testWidgets('a rejected refresh token asks to sign in, no raw token error',
+  testWidgets('a rejected refresh token shows Log in, which opens login',
       (tester) async {
     final session = await expiredSession(401);
-    await tester.pumpWidget(const MaterialApp(
+    var signedOut = 0;
+    await tester.pumpWidget(MaterialApp(
         home: ProfileSetupGate(
-            setup: Text('Complete setup'), child: Text('Personalized app'))));
+            // The full sign-out also clears local databases (native plugins).
+            signOut: () async {
+              signedOut++;
+              await SecureSessionStore.shared.clear();
+            },
+            setup: const Text('Complete setup'),
+            child: const Text('Personalized app'))));
     await tester.pumpAndSettle();
     expect(session.paths, contains('/api/auth/refresh'));
-    expect(find.text('Please sign in again'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Please log in again'), findsOneWidget);
     expect(find.textContaining('expired token'), findsNothing);
     expect(find.text('Personalized app'), findsNothing);
+    await tester.tap(find.text('Log in'));
+    // Sign-out touches device storage: let real I/O finish. The login screen
+    // animates continuously, so pump frames rather than settle.
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // Lands on the login form (not sign-up) with the dead session cleared.
+    expect(find.byType(AuthView), findsOneWidget);
+    expect(tester.widget<AuthView>(find.byType(AuthView)).initialSignIn, true);
+    expect(find.byKey(const ValueKey('profile-problem')), findsNothing);
+    expect(signedOut, 1);
+    expect(await SecureSessionStore.shared.accessToken, isNull);
+    expect(await SecureSessionStore.shared.refreshToken, isNull);
   });
   testWidgets('an offline refresh is not treated as a signed-out session',
       (tester) async {
@@ -215,8 +238,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not load your profile'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('Please sign in again'), findsNothing);
+    expect(find.text('Please log in again'), findsNothing);
     expect(find.textContaining('expired token'), findsNothing);
-    expect(find.text('Sign in again'), findsOneWidget);
+    // A way to the login form even while offline.
+    expect(find.text('Log in'), findsOneWidget);
   });
 }
