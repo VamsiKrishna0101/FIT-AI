@@ -36,7 +36,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
   String _interval = 'annual';
   String? _loadError;
   bool _refreshing = false, _purchasing = false, _leaving = false;
-  bool _awaitingUnlock = false, _continuing = false;
+  bool _awaitingUnlock = false, _continuing = false, _managing = false;
 
   @override
   void initState() {
@@ -131,6 +131,16 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     _verified();
   }
 
+  Future<void> _manage() async {
+    if (_managing || service.busy) return;
+    setState(() => _managing = true);
+    try {
+      await service.manage();
+    } finally {
+      if (mounted) setState(() => _managing = false);
+    }
+  }
+
   Future<void> _more() async {
     final action = await showModalBottomSheet<String>(
         context: context,
@@ -214,8 +224,13 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                 fitnessText(context, _interval == 'annual' ? 'year' : 'month');
             final renewal = offer == null ? null : '${offer.price}/$period';
             final message = service.error ?? service.notice;
+            // Opened from Settings (no onContinue): members manage their
+            // subscription here instead of being sent into the app.
+            final manage = unlocked && widget.onContinue == null;
             final action = unlocked
-                ? 'Open my plan'
+                ? manage
+                    ? 'Manage subscription'
+                    : 'Open my plan'
                 : trial
                     ? 'Start my 14-day trial'
                     : _interval == 'annual'
@@ -283,6 +298,19 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                     letterSpacing: -.8,
                                                     fontWeight:
                                                         FontWeight.w600)),
+                                            if (unlocked) ...[
+                                              const SizedBox(height: 10),
+                                              FitnessText(
+                                                  _accessSummary(
+                                                      service.access!),
+                                                  key: const ValueKey(
+                                                      'membership-access'),
+                                                  style: const TextStyle(
+                                                      fontSize: 13,
+                                                      height: 1.5,
+                                                      color:
+                                                          FitnessTheme.muted)),
+                                            ],
                                             // App Review 3.1.2(c): always say
                                             // what each subscription period
                                             // includes, in every state (trial,
@@ -330,25 +358,20 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                       color:
                                                           FitnessTheme.muted)),
                                             ],
-                                            if (trial) ...[
-                                              const SizedBox(height: 26),
-                                              const _TrialTimeline(),
-                                            ],
-                                            if (unlocked) ...[
-                                              const SizedBox(height: 16),
-                                              FitnessText(
-                                                  _accessSummary(
-                                                      service.access!),
-                                                  style: const TextStyle(
-                                                      fontSize: 13,
-                                                      height: 1.5,
-                                                      color:
-                                                          FitnessTheme.muted))
-                                            ] else ...[
+                                            // Plans, prices and terms are shown
+                                            // to members too, so an account that
+                                            // is already subscribed (like an App
+                                            // Review sandbox account) still sees
+                                            // what each price buys.
+                                            ...[
                                               const SizedBox(height: 24),
-                                              const FitnessText(
-                                                  'Choose your membership',
-                                                  style: TextStyle(
+                                              FitnessText(
+                                                  unlocked
+                                                      ? 'Membership plans'
+                                                      : 'Choose your membership',
+                                                  key: const ValueKey(
+                                                      'membership-plans'),
+                                                  style: const TextStyle(
                                                       fontSize: 17,
                                                       fontWeight:
                                                           FontWeight.w600)),
@@ -388,6 +411,10 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                     trial: trial,
                                                     price: renewal!,
                                                     store: service.storeName),
+                                              if (trial) ...[
+                                                const SizedBox(height: 18),
+                                                const _TrialTimeline(),
+                                              ],
                                               if (_refreshing &&
                                                   service.offers.isEmpty)
                                                 const Padding(
@@ -485,7 +512,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                         ? 'Loading prices'
                                                         : _continuing
                                                             ? 'Opening your plan'
-                                                            : 'Opening checkout',
+                                                            : _managing
+                                                                ? 'Opening subscription settings'
+                                                                : 'Opening checkout',
                                                     pill: true,
                                                     solid: true,
                                                     showArrow: false,
@@ -493,7 +522,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                     onPressed: busy || pending
                                                         ? null
                                                         : unlocked
-                                                            ? _continue
+                                                            ? manage
+                                                                ? _manage
+                                                                : _continue
                                                             : service.plansAvailable &&
                                                                     issue ==
                                                                         null

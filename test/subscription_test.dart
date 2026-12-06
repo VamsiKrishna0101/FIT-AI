@@ -421,8 +421,8 @@ void main() {
     expect(find.text('14 days free, then €99.99/year. Auto-renews.'),
         findsOneWidget);
     expect(find.text('Not now'), findsNothing);
-    // 4 membership benefits + the Day 14 trial timeline step.
-    expect(find.byIcon(Icons.check_rounded), findsNWidgets(5));
+    // The 4 membership benefits; the trial timeline follows the plans.
+    expect(find.byIcon(Icons.check_rounded), findsAtLeastNWidgets(4));
     expect(find.byIcon(Icons.remove_rounded), findsNothing);
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('membership-monthly')), 150,
@@ -458,11 +458,14 @@ void main() {
     }
     final scroll = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-annual')), 150,
+        scrollable: scroll);
+    expect(find.textContaining('12 months of training plans, workouts'),
+        findsOneWidget);
+    await tester.scrollUntilVisible(
         find.byKey(const ValueKey('membership-terms')), 150,
         scrollable: scroll);
     await tester.pumpAndSettle();
-    expect(find.textContaining('12 months of training plans, workouts'),
-        findsOneWidget);
     expect(
         find.text(
             'annual is a 1-year subscription that renews automatically for €99.99/year. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'),
@@ -477,8 +480,14 @@ void main() {
         findsOneWidget);
     expect(find.text('Terms of Use (EULA)'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('membership-monthly')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('membership-monthly')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-terms')), 150,
+        scrollable: scroll);
     expect(
         find.textContaining(
             'monthly is a 1-month subscription that renews automatically for €12.99/month.'),
@@ -498,14 +507,29 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('14-day free trial'), findsNothing);
   });
-  testWidgets('members with access still see what the membership includes',
+  testWidgets(
+      'App Review 3.1.2: subscribed accounts still see plans, prices and terms',
       (tester) async {
-    await tester.pumpWidget(
-        app(SubscriptionView(service: PreviewMembership(state: 'trial'))));
+    final service = PreviewMembership(state: 'trial', iPhone: true);
+    await tester.pumpWidget(app(SubscriptionView(service: service)));
     await tester.pumpAndSettle();
     expect(find.text('Your membership is active'), findsOneWidget);
+    expect(find.byKey(const ValueKey('membership-access')), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
-    expect(find.byKey(const ValueKey('membership-terms')), findsNothing);
+    expect(find.text('Membership plans'), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-terms')), 150,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('€99.99'), findsOneWidget);
+    expect(find.text('€12.99'), findsOneWidget);
+    expect(find.textContaining('1-year subscription that renews automatically'),
+        findsOneWidget);
+    // Opened from Settings (no onContinue): manage instead of a purchase.
+    expect(find.text('Manage subscription'), findsOneWidget);
+    expect(find.text('Start my 14-day trial'), findsNothing);
+    expect(find.text('Terms of Use (EULA)'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(service.purchases, 0);
   });
   testWidgets('missing prices and network failure keep access locked',
       (tester) async {
@@ -528,9 +552,6 @@ void main() {
     expect(find.text('SETCRAFT'), findsOneWidget);
     expect(find.text('Account'), findsNothing);
     expect(find.text('Your first 14 days are free'), findsOneWidget);
-    expect(find.text('Day 1'), findsOneWidget);
-    expect(find.text('Day 12'), findsOneWidget);
-    expect(find.text('Day 14'), findsOneWidget);
     expect(find.text('Today:'), findsNothing);
     expect(find.text('Day 14:'), findsNothing);
     expect(find.text('Start my 14-day trial'), findsOneWidget);
@@ -543,6 +564,12 @@ void main() {
         findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.text('We couldn’t load your plans.'), findsNothing);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-trial-timeline')), 150,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Day 1'), findsOneWidget);
+    expect(find.text('Day 12'), findsOneWidget);
+    expect(find.text('Day 14'), findsOneWidget);
   });
   testWidgets(
       'Missing billing setup has a clear availability state and never opens checkout',

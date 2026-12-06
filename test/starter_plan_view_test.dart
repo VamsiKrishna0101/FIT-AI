@@ -314,14 +314,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('starter-unlock')));
     await tester.pumpAndSettle();
     expect(find.byType(SubscriptionView), findsOneWidget);
-    expect(find.text('Day 1'), findsOneWidget);
-    expect(find.text('Day 12'), findsOneWidget);
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('membership-monthly')), 150,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('\$9.99'), findsOneWidget);
     expect(find.text('\$69.00'), findsOneWidget);
     expect(find.text('Save 42%'), findsOneWidget);
+    // The trial timeline follows the plans and their terms.
+    await tester.scrollUntilVisible(find.text('Day 12'), 150,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Day 1'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('membership-close')));
     await tester.pumpAndSettle();
     expect(find.text('Your plan is ready'), findsOneWidget);
@@ -613,7 +615,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('We could not finish your plan'), findsNothing);
-    expect(find.byKey(const ValueKey('starter-view-membership')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('starter-view-membership')), findsOneWidget);
     expect(find.byKey(const ValueKey('starter-sign-out')), findsOneWidget);
     expect(find.byKey(const ValueKey('starter-back')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('starter-view-membership')));
@@ -643,7 +646,8 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('starter-back')), findsOneWidget);
-    expect(find.byKey(const ValueKey('starter-view-membership')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('starter-view-membership')), findsOneWidget);
     final unlock = tester.widget<LiquidChromeButton>(
         find.byKey(const ValueKey('starter-view-membership')));
     expect(unlock.onPressed, isNull);
@@ -673,7 +677,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('starter-adaptation-note')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('starter-adaptation-note')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('starter-sign-out')));
     await tester.pumpAndSettle();
     expect(signedOut, true);

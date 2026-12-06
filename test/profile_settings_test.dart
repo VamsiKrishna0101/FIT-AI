@@ -246,21 +246,36 @@ void main() {
 
   for (final active in [false, true]) {
     testWidgets(
-        'Premium settings opens ${active ? 'management' : 'paywall'} directly',
+        'Premium settings shows plans and prices to ${active ? 'members' : 'non-members'}',
         (tester) async {
       final membership = _Membership(active: active);
       await tester.pumpWidget(_app(ProfileView(
           repository: _SettingsRepository(), subscriptionService: membership)));
       await tester.pumpAndSettle();
       await _tapVisible(tester, find.text('Setcraft Premium'));
-      expect(membership.paywalls, active ? 0 : 1);
-      expect(membership.management, active ? 1 : 0);
-      expect(find.byType(SubscriptionView), findsNothing);
-      expect(find.text('Settings'), findsOneWidget);
+      // App Review 3.1.2(c): an account that is already subscribed must still
+      // see what each plan includes and costs.
+      expect(find.byType(SubscriptionView), findsOneWidget);
+      expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('membership-annual')), 150,
+          scrollable: find.descendant(
+              of: find.byKey(const ValueKey('membership-scroll')),
+              matching: find.byType(Scrollable)));
+      expect(find.byKey(const ValueKey('membership-annual')), findsOneWidget);
+      expect(find.text('\$79.99'), findsOneWidget);
+      expect(find.text(active ? 'Manage subscription' : 'Continue with yearly'),
+          findsOneWidget);
+      if (active) {
+        await tester.tap(find.text('Manage subscription'));
+        await tester.pumpAndSettle();
+        expect(membership.management, 1);
+      }
+      expect(membership.paywalls, 0);
     });
   }
   testWidgets(
-      'Premium settings keeps settings open when billing is unavailable',
+      'Premium settings never opens checkout when billing is unavailable',
       (tester) async {
     final membership = _Membership(available: false);
     await tester.pumpWidget(_app(ProfileView(
@@ -269,9 +284,8 @@ void main() {
     await _tapVisible(tester, find.text('Setcraft Premium'));
     expect(membership.paywalls, 0);
     expect(membership.management, 0);
-    expect(find.text('Membership is unavailable. Please try again.'),
-        findsOneWidget);
-    expect(find.byType(SubscriptionView), findsNothing);
+    // The membership screen opens and keeps checkout disabled.
+    expect(find.byType(SubscriptionView), findsOneWidget);
   });
 
   testWidgets('Circular avatar opens settings with initials and no extra icon',

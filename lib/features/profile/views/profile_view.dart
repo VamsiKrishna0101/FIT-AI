@@ -81,16 +81,14 @@ class _ProfileViewState extends State<ProfileView> {
     try {
       await service.initialize();
       if (!mounted) return;
-      if (service.access?.hasAccess == true) {
-        await service.manage();
-      } else {
-        await Navigator.push(
-          context,
-          AppPageRoute<void>(
-            page: SubscriptionView(service: service),
-          ),
-        );
-      }
+      // Always show the membership screen: members see their status, what's
+      // included and every plan's price, with "Manage subscription" there.
+      await Navigator.push(
+        context,
+        AppPageRoute<void>(
+          page: SubscriptionView(service: service),
+        ),
+      );
       if (service.error case final error?) {
         throw StateError(error);
       }
