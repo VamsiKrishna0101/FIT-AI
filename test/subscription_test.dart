@@ -480,8 +480,9 @@ void main() {
         findsOneWidget);
     expect(find.text('Terms of Use (EULA)'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('membership-monthly')));
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-monthly')), -150,
+        scrollable: scroll);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('membership-monthly')));
     await tester.pumpAndSettle();

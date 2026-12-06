@@ -240,131 +240,112 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                 canPop: !widget.blocking,
                 child: Scaffold(
                     backgroundColor: Colors.black,
-                    body: SafeArea(
-                        child: Center(
-                            child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 520),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                              24, 8, 16, 12),
-                                          child: Row(children: [
-                                            const Expanded(
-                                                child: Align(
-                                                    alignment:
-                                                        Alignment.centerLeft,
-                                                    child: SetcraftWordmark())),
-                                            if (!widget.blocking &&
-                                                Navigator.canPop(context))
+                    body: Stack(children: [
+                      SafeArea(
+                          child: Center(
+                              child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 520),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                24, 4, 12, 4),
+                                            child: Row(children: [
+                                              const Expanded(
+                                                  child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child:
+                                                          SetcraftWordmark())),
                                               IconButton(
-                                                  key: const ValueKey(
-                                                      'membership-close'),
-                                                  tooltip:
-                                                      MaterialLocalizations.of(
-                                                              context)
-                                                          .closeButtonTooltip,
-                                                  onPressed: busy
+                                                  tooltip: fitnessText(
+                                                      context, 'More options'),
+                                                  onPressed: busy || pending
                                                       ? null
-                                                      : () =>
-                                                          Navigator.maybePop(
-                                                              context),
+                                                      : _more,
                                                   icon: const Icon(
-                                                      Icons.close_rounded,
-                                                      size: 22)),
-                                          ])),
-                                      Expanded(
-                                          child: ListView(
-                                              key: const ValueKey(
-                                                  'membership-scroll'),
-                                              padding:
-                                                  const EdgeInsets.fromLTRB(
-                                                      24, 12, 24, 20),
-                                              children: [
-                                            FitnessText(
-                                                unlocked
-                                                    ? 'Your membership is active'
-                                                    : trial
-                                                        ? 'Your first 14 days are free'
-                                                        : 'Unlock your full plan',
+                                                      Icons.more_horiz,
+                                                      size: 22,
+                                                      color:
+                                                          FitnessTheme.muted)),
+                                              if (!widget.blocking &&
+                                                  Navigator.canPop(context))
+                                                IconButton(
+                                                    key: const ValueKey(
+                                                        'membership-close'),
+                                                    tooltip:
+                                                        MaterialLocalizations
+                                                                .of(context)
+                                                            .closeButtonTooltip,
+                                                    onPressed: busy
+                                                        ? null
+                                                        : () =>
+                                                            Navigator.maybePop(
+                                                                context),
+                                                    icon: const Icon(
+                                                        Icons.close_rounded,
+                                                        size: 22)),
+                                            ])),
+                                        Expanded(
+                                            child: ListView(
                                                 key: const ValueKey(
-                                                    'membership-headline'),
-                                                style: const TextStyle(
-                                                    fontSize: 22,
-                                                    height: 1.15,
-                                                    letterSpacing: -.8,
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                            if (unlocked) ...[
-                                              const SizedBox(height: 10),
+                                                    'membership-scroll'),
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                        24, 12, 24, 20),
+                                                children: [
+                                              if (!unlocked &&
+                                                  issue == null &&
+                                                  offer != null) ...[
+                                                const _Eyebrow(),
+                                                const SizedBox(height: 10),
+                                              ],
+                                              // Kept smaller than the plan
+                                              // prices: Apple wants the billed
+                                              // amount to be the most prominent
+                                              // pricing element, not the trial.
                                               FitnessText(
-                                                  _accessSummary(
-                                                      service.access!),
+                                                  unlocked
+                                                      ? 'Your membership is active'
+                                                      : trial
+                                                          ? 'Your first 14 days are free'
+                                                          : 'Unlock your full plan',
                                                   key: const ValueKey(
-                                                      'membership-access'),
+                                                      'membership-headline'),
                                                   style: const TextStyle(
-                                                      fontSize: 13,
-                                                      height: 1.5,
-                                                      color:
-                                                          FitnessTheme.muted)),
-                                            ],
-                                            // App Review 3.1.2(c): always say
-                                            // what each subscription period
-                                            // includes, in every state (trial,
-                                            // paid, already subscribed).
-                                            ...[
-                                              const SizedBox(height: 20),
-                                              const FitnessText(
-                                                  "What's included",
-                                                  key: ValueKey(
-                                                      'membership-included'),
-                                                  style: TextStyle(
-                                                      fontSize: 15,
+                                                      fontSize: 24,
+                                                      height: 1.12,
+                                                      letterSpacing: -.8,
                                                       fontWeight:
-                                                          FontWeight.w600)),
-                                              const SizedBox(height: 12),
-                                              for (final benefit
-                                                  in membershipBenefits)
-                                                Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            bottom: 10),
-                                                    child: Row(children: [
-                                                      const Icon(
-                                                          Icons.check_rounded,
-                                                          color: FitnessTheme
-                                                              .silver,
-                                                          size: 18),
-                                                      const SizedBox(width: 12),
-                                                      Expanded(
-                                                          child: FitnessText(
-                                                              benefit,
-                                                              style:
-                                                                  const TextStyle(
-                                                                      fontSize:
-                                                                          13,
-                                                                      height:
-                                                                          1.4))),
-                                                    ])),
-                                              const SizedBox(height: 2),
-                                              const FitnessText(
-                                                  'Every monthly or yearly period includes full access to all of the above.',
-                                                  style: TextStyle(
-                                                      fontSize: 12,
-                                                      height: 1.4,
-                                                      color:
-                                                          FitnessTheme.muted)),
-                                            ],
-                                            // Plans, prices and terms are shown
-                                            // to members too, so an account that
-                                            // is already subscribed (like an App
-                                            // Review sandbox account) still sees
-                                            // what each price buys.
-                                            ...[
-                                              const SizedBox(height: 24),
+                                                          FontWeight.w700)),
+                                              if (unlocked) ...[
+                                                const SizedBox(height: 10),
+                                                FitnessText(
+                                                    _accessSummary(
+                                                        service.access!),
+                                                    key: const ValueKey(
+                                                        'membership-access'),
+                                                    style: const TextStyle(
+                                                        fontSize: 13,
+                                                        height: 1.5,
+                                                        color: FitnessTheme
+                                                            .muted)),
+                                              ],
+                                              // App Review 3.1.2(c): always say
+                                              // what each subscription period
+                                              // includes, in every state (trial,
+                                              // paid, already subscribed).
+                                              const SizedBox(height: 16),
+                                              const _IncludedBox(),
+                                              // Plans, prices and terms are shown
+                                              // to members too, so an account that
+                                              // is already subscribed (like an App
+                                              // Review sandbox account) still sees
+                                              // what each price buys.
+                                              const SizedBox(height: 20),
                                               FitnessText(
                                                   unlocked
                                                       ? 'Membership plans'
@@ -372,10 +353,11 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                   key: const ValueKey(
                                                       'membership-plans'),
                                                   style: const TextStyle(
-                                                      fontSize: 17,
+                                                      fontSize: 18,
+                                                      letterSpacing: -.3,
                                                       fontWeight:
                                                           FontWeight.w600)),
-                                              const SizedBox(height: 14),
+                                              const SizedBox(height: 10),
                                               for (final interval in [
                                                 'annual',
                                                 'monthly'
@@ -385,7 +367,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                   Padding(
                                                       padding:
                                                           const EdgeInsets.only(
-                                                              bottom: 12),
+                                                              bottom: 10),
                                                       child: _PlanChoice(
                                                           key: ValueKey(
                                                               'membership-$interval'),
@@ -403,17 +385,19 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                               : () => setState(
                                                                   () => _interval =
                                                                       interval))),
+                                              if (trial && renewal != null) ...[
+                                                const SizedBox(height: 14),
+                                                _TrialTimeline(price: renewal),
+                                              ],
                                               if (offer != null &&
-                                                  issue == null)
+                                                  issue == null) ...[
+                                                const SizedBox(height: 14),
                                                 _SubscriptionTerms(
                                                     interval: _interval,
                                                     offer: offer,
                                                     trial: trial,
                                                     price: renewal!,
                                                     store: service.storeName),
-                                              if (trial) ...[
-                                                const SizedBox(height: 18),
-                                                const _TrialTimeline(),
                                               ],
                                               if (_refreshing &&
                                                   service.offers.isEmpty)
@@ -455,137 +439,147 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                         child:
                                                             const FitnessText(
                                                                 'Retry'))),
-                                            ],
-                                          ])),
-                                      Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                              24, 10, 24, 8),
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (message != null)
-                                                  Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                              bottom: 10),
-                                                      child: Semantics(
-                                                          liveRegion: true,
-                                                          child: FitnessText(
-                                                              message,
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
-                                                              style: const TextStyle(
-                                                                  fontSize: 12,
-                                                                  height: 1.4,
-                                                                  color: FitnessTheme
-                                                                      .muted)))),
-                                                if (!unlocked &&
-                                                    renewal != null)
-                                                  Padding(
-                                                      padding: const EdgeInsets
-                                                          .only(bottom: 10),
-                                                      child: FitnessText(
-                                                          trial
-                                                              ? '14 days free, then {price}. Auto-renews.'
-                                                              : 'Billed {price} · auto-renews',
-                                                          values: {
-                                                            'price': renewal
-                                                          },
-                                                          textAlign:
-                                                              TextAlign.center,
-                                                          style: const TextStyle(
-                                                              fontSize: 12,
-                                                              height: 1.4,
-                                                              color:
-                                                                  FitnessTheme
-                                                                      .muted))),
-                                                LiquidChromeButton(
-                                                    key: const ValueKey(
-                                                        'membership-primary-action'),
-                                                    title: pending
-                                                        ? 'Waiting for confirmation'
-                                                        : action,
-                                                    loadingTitle: _refreshing
-                                                        ? 'Loading prices'
-                                                        : _continuing
-                                                            ? 'Opening your plan'
-                                                            : _managing
-                                                                ? 'Opening subscription settings'
-                                                                : 'Opening checkout',
-                                                    pill: true,
-                                                    solid: true,
-                                                    showArrow: false,
-                                                    isLoading: busy,
-                                                    onPressed: busy || pending
-                                                        ? null
-                                                        : unlocked
-                                                            ? manage
-                                                                ? _manage
-                                                                : _continue
-                                                            : service.plansAvailable &&
-                                                                    issue ==
-                                                                        null
-                                                                ? _purchase
-                                                                : null),
-                                                if (!unlocked && offer != null)
-                                                  Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                              top: 8),
-                                                      child: FitnessText(
-                                                          'Cancel anytime in {store}',
-                                                          values: {
-                                                            'store': service
-                                                                .storeName
-                                                          },
-                                                          textAlign:
-                                                              TextAlign.center,
-                                                          style: const TextStyle(
-                                                              fontSize: 11,
-                                                              color:
-                                                                  FitnessTheme
-                                                                      .muted))),
-                                                Wrap(
-                                                    alignment:
-                                                        WrapAlignment.center,
-                                                    crossAxisAlignment:
-                                                        WrapCrossAlignment
-                                                            .center,
-                                                    spacing: 12,
-                                                    children: [
-                                                      _legal(
-                                                          'Restore purchases',
-                                                          _restore),
-                                                      _legal(
-                                                          'Terms of Use (EULA)',
-                                                          () =>
-                                                              service.openLegal(
-                                                                  'termsUrl')),
-                                                      _legal(
-                                                          'Privacy Policy',
-                                                          () =>
-                                                              service.openLegal(
-                                                                  'privacyUrl')),
-                                                      IconButton(
-                                                          tooltip: fitnessText(
-                                                              context,
-                                                              'More options'),
-                                                          onPressed:
-                                                              busy || pending
-                                                                  ? null
-                                                                  : _more,
-                                                          icon: const Icon(
-                                                              Icons.more_horiz,
-                                                              size: 20,
-                                                              color:
-                                                                  FitnessTheme
-                                                                      .muted)),
-                                                    ]),
-                                              ])),
-                                    ]))))));
+                                            ])),
+                                        DecoratedBox(
+                                            decoration: const BoxDecoration(
+                                                color: Colors.black,
+                                                border: Border(
+                                                    top: BorderSide(
+                                                        color: Color(
+                                                            0x1AFFFFFF)))),
+                                            // Very large text sizes would let the
+                                            // fixed footer cover the plans, so
+                                            // it grows only up to 130%.
+                                            child: MediaQuery
+                                                .withClampedTextScaling(
+                                                    maxScaleFactor: 1.3,
+                                                    child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .fromLTRB(
+                                                                24, 12, 24, 4),
+                                                        child: Column(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .stretch,
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              if (message !=
+                                                                  null)
+                                                                Padding(
+                                                                    padding: const EdgeInsets
+                                                                        .only(
+                                                                        bottom:
+                                                                            10),
+                                                                    child: Semantics(
+                                                                        liveRegion:
+                                                                            true,
+                                                                        child: FitnessText(
+                                                                            message,
+                                                                            textAlign: TextAlign
+                                                                                .center,
+                                                                            style: const TextStyle(
+                                                                                fontSize: 12,
+                                                                                height: 1.4,
+                                                                                color: FitnessTheme.muted)))),
+                                                              if (!unlocked &&
+                                                                  renewal !=
+                                                                      null)
+                                                                Padding(
+                                                                    padding: const EdgeInsets
+                                                                        .only(
+                                                                        bottom:
+                                                                            10),
+                                                                    child: FitnessText(
+                                                                        trial
+                                                                            ? '14 days free, then {price}. Auto-renews.'
+                                                                            : 'Billed {price} · auto-renews',
+                                                                        values: {
+                                                                          'price':
+                                                                              renewal
+                                                                        },
+                                                                        textAlign:
+                                                                            TextAlign
+                                                                                .center,
+                                                                        style: const TextStyle(
+                                                                            fontSize:
+                                                                                12,
+                                                                            height:
+                                                                                1.4,
+                                                                            color:
+                                                                                FitnessTheme.muted))),
+                                                              LiquidChromeButton(
+                                                                  key: const ValueKey(
+                                                                      'membership-primary-action'),
+                                                                  title: pending
+                                                                      ? 'Waiting for confirmation'
+                                                                      : action,
+                                                                  loadingTitle: _refreshing
+                                                                      ? 'Loading prices'
+                                                                      : _continuing
+                                                                          ? 'Opening your plan'
+                                                                          : _managing
+                                                                              ? 'Opening subscription settings'
+                                                                              : 'Opening checkout',
+                                                                  pill: true,
+                                                                  solid: true,
+                                                                  showArrow: false,
+                                                                  isLoading: busy,
+                                                                  onPressed: busy || pending
+                                                                      ? null
+                                                                      : unlocked
+                                                                          ? manage
+                                                                              ? _manage
+                                                                              : _continue
+                                                                          : service.plansAvailable && issue == null
+                                                                              ? _purchase
+                                                                              : null),
+                                                              if (!unlocked &&
+                                                                  offer != null)
+                                                                Padding(
+                                                                    padding: const EdgeInsets
+                                                                        .only(
+                                                                        top: 8),
+                                                                    child: FitnessText(
+                                                                        'Cancel anytime in {store}',
+                                                                        values: {
+                                                                          'store':
+                                                                              service.storeName
+                                                                        },
+                                                                        textAlign:
+                                                                            TextAlign
+                                                                                .center,
+                                                                        style: const TextStyle(
+                                                                            fontSize:
+                                                                                11,
+                                                                            color:
+                                                                                FitnessTheme.muted))),
+                                                              Wrap(
+                                                                  alignment:
+                                                                      WrapAlignment
+                                                                          .center,
+                                                                  crossAxisAlignment:
+                                                                      WrapCrossAlignment
+                                                                          .center,
+                                                                  spacing: 12,
+                                                                  children: [
+                                                                    _legal(
+                                                                        'Restore purchases',
+                                                                        _restore),
+                                                                    _legal(
+                                                                        'Terms of Use (EULA)',
+                                                                        () => service
+                                                                            .openLegal('termsUrl')),
+                                                                    _legal(
+                                                                        'Privacy Policy',
+                                                                        () => service
+                                                                            .openLegal('privacyUrl')),
+                                                                  ]),
+                                                            ])))),
+                                      ])))),
+                    ])));
           }));
 
   Widget _legal(String label, VoidCallback action) => TextButton(
@@ -619,6 +613,95 @@ const membershipBenefits = [
   'Body scans and progress charts',
 ];
 
+const _accent = Color(0xFF3B82F6);
+const _accentSoft = Color(0xFF8DB6FF);
+
+/// A dark rounded box that groups one part of the paywall. No images: the
+/// look comes from borders and a soft gradient only.
+class _Panel extends StatelessWidget {
+  final Widget child;
+  final bool raised;
+  const _Panel({super.key, required this.child, this.raised = true});
+  @override
+  Widget build(BuildContext context) => Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0x1FFFFFFF)),
+          color: raised ? null : const Color(0xFF0A0A0B),
+          gradient: raised
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF17181C), Color(0xFF0C0C0E)])
+              : null),
+      child: child);
+}
+
+class _Eyebrow extends StatelessWidget {
+  const _Eyebrow();
+  @override
+  Widget build(BuildContext context) => Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+          key: const ValueKey('membership-eyebrow'),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+              color: const Color(0x1F3B82F6),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: const Color(0x553B82F6))),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.check_circle_rounded, size: 14, color: _accentSoft),
+            SizedBox(width: 6),
+            Flexible(
+                child: FitnessText('Your plan is ready',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _accentSoft))),
+          ])));
+}
+
+class _IncludedBox extends StatelessWidget {
+  const _IncludedBox();
+  @override
+  Widget build(BuildContext context) => _Panel(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const FitnessText("What's included",
+            key: ValueKey('membership-included'),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
+        for (final benefit in membershipBenefits)
+          Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                    width: 22,
+                    height: 22,
+                    decoration: const BoxDecoration(
+                        color: Color(0x263B82F6), shape: BoxShape.circle),
+                    child: const Icon(Icons.check_rounded,
+                        size: 14, color: _accentSoft)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: FitnessText(benefit,
+                            style:
+                                const TextStyle(fontSize: 13, height: 1.35)))),
+              ])),
+        const SizedBox(height: 2),
+        Container(height: 1, color: const Color(0x14FFFFFF)),
+        const SizedBox(height: 10),
+        const FitnessText(
+            'Every monthly or yearly period includes full access to all of the above.',
+            style: TextStyle(
+                fontSize: 11.5, height: 1.4, color: FitnessTheme.muted)),
+      ]));
+}
+
 class _PlanChoice extends StatelessWidget {
   final String interval;
   final MembershipOffer offer;
@@ -639,88 +722,147 @@ class _PlanChoice extends StatelessWidget {
             name: offer.currencyCode,
             locale: Localizations.localeOf(context).toLanguageTag())
         .format(offer.amount / 12);
+    final title = offer.product.title.trim();
+    // Large text sizes stack the price under the plan name instead of
+    // squeezing it beside the name.
+    final side = MediaQuery.textScalerOf(context).scale(10) <= 12.5;
+    // App Review 3.1.2: the billed amount is the largest price on the card;
+    // the monthly breakdown and the savings badge stay smaller.
+    final amount = Text(offer.price,
+        style: const TextStyle(
+            fontSize: 28,
+            height: 1.05,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.8));
+    final per = FitnessText(annual ? '/year' : '/month',
+        style: const TextStyle(fontSize: 12, color: FitnessTheme.muted));
+    final Widget price = side
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [amount, const SizedBox(width: 3), per])
+        : Wrap(
+            spacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [amount, per]);
+    final name =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FitnessText(annual ? 'Yearly' : 'Monthly',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            if (annual && savings != null)
+              Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: _accent, borderRadius: BorderRadius.circular(99)),
+                  child: FitnessText('Save {percent}%',
+                      values: {'percent': savings!},
+                      style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white))),
+          ]),
+      // App Review 3.1.2: show the auto-renewing subscription's name as set
+      // in the store.
+      if (title.isNotEmpty) ...[
+        const SizedBox(height: 3),
+        Text(title,
+            key: ValueKey('membership-$interval-title'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                fontSize: 11, height: 1.3, color: FitnessTheme.muted)),
+      ],
+    ]);
     return Semantics(
         button: true,
         selected: selected,
-        child: Material(
-            color: selected ? const Color(0xFF242427) : const Color(0xFF171719),
-            shape: RoundedRectangleBorder(
+        child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                side: BorderSide(
-                    color: selected
-                        ? const Color(0xFFE1E1E5)
-                        : Colors.transparent)),
-            child: InkWell(
-                borderRadius: BorderRadius.circular(22),
-                onTap: onTap,
-                child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                                child: FitnessText(
-                                    annual ? 'Yearly' : 'Monthly',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600))),
-                            if (annual && savings != null)
-                              FitnessText('Save {percent}%',
-                                  values: {'percent': savings!},
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: FitnessTheme.silver)),
-                            const SizedBox(width: 10),
-                            Icon(
-                                selected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                size: 20,
-                                color: selected
-                                    ? Colors.white
-                                    : FitnessTheme.muted)
-                          ]),
-                          // App Review 3.1.2: show the auto-renewing
-                          // subscription's name as set in the store.
-                          if (offer.product.title.trim().isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(offer.product.title.trim(),
-                                key: ValueKey('membership-$interval-title'),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    height: 1.3,
-                                    color: FitnessTheme.muted)),
-                          ],
-                          const SizedBox(height: 8),
-                          Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              children: [
-                                Text(offer.price,
-                                    style: const TextStyle(
-                                        fontSize: 30,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: -.6)),
-                                FitnessText(annual ? '/year' : '/month',
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        color: FitnessTheme.muted)),
+                border: Border.all(
+                    color: selected ? Colors.white : const Color(0x24FFFFFF),
+                    width: selected ? 1.6 : 1),
+                color: selected ? null : const Color(0xFF0C0C0E),
+                gradient: selected
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF25272D), Color(0xFF141417)])
+                    : null),
+            child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: onTap,
+                    child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(children: [
+                                _Radio(selected: selected),
+                                const SizedBox(width: 12),
+                                Expanded(child: name),
+                                if (side) ...[
+                                  const SizedBox(width: 12),
+                                  price,
+                                ],
                               ]),
-                          const SizedBox(height: 5),
-                          FitnessText(
-                              annual
-                                  ? '12 months of training plans, workouts, nutrition tracking and body scans · {price}/month, billed yearly'
-                                  : '1 month of training plans, workouts, nutrition tracking and body scans · billed monthly',
-                              values: {'price': month},
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: FitnessTheme.muted)),
-                        ])))));
+                              Padding(
+                                  padding: const EdgeInsets.only(left: 34),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (!side) ...[
+                                          const SizedBox(height: 10),
+                                          price,
+                                        ],
+                                        const SizedBox(height: 10),
+                                        FitnessText(
+                                            annual
+                                                ? '12 months of training plans, workouts, nutrition tracking and body scans · {price}/month, billed yearly'
+                                                : '1 month of training plans, workouts, nutrition tracking and body scans · billed monthly',
+                                            values: {'price': month},
+                                            style: const TextStyle(
+                                                fontSize: 11.5,
+                                                height: 1.4,
+                                                color: FitnessTheme.muted)),
+                                      ])),
+                            ]))))));
   }
+}
+
+class _Radio extends StatelessWidget {
+  final bool selected;
+  const _Radio({required this.selected});
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? Colors.white : Colors.transparent,
+          border: Border.all(
+              color: selected ? Colors.white : FitnessTheme.muted, width: 1.5)),
+      child: selected
+          ? Center(
+              child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: Colors.black, shape: BoxShape.circle)))
+          : null);
 }
 
 /// App Review 3.1.2: the subscription's name, length, price, what the price
@@ -754,28 +896,28 @@ class _SubscriptionTerms extends StatelessWidget {
       'store': store
     };
     const style =
-        TextStyle(fontSize: 11, height: 1.45, color: FitnessTheme.muted);
-    return Padding(
+        TextStyle(fontSize: 11.5, height: 1.45, color: FitnessTheme.muted);
+    return _Panel(
         key: const ValueKey('membership-terms'),
-        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        raised: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const FitnessText('Subscription details',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           FitnessText(
               annual
                   ? '{name} is a 1-year subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'
                   : '{name} is a 1-month subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole month.',
               values: values,
               style: style),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           FitnessText(
               trial
                   ? 'It starts with a 14-day free trial. Payment is charged to your {store} account when the trial ends.'
                   : 'Payment is charged to your {store} account at confirmation of purchase.',
               values: values,
               style: style),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           FitnessText(
               'The subscription renews at the same price unless it is canceled at least 24 hours before the end of the current period. Manage or cancel it anytime in your {store} account settings.',
               values: values,
@@ -828,7 +970,8 @@ class _AvailabilityNotice extends StatelessWidget {
 }
 
 class _TrialTimeline extends StatelessWidget {
-  const _TrialTimeline();
+  final String price;
+  const _TrialTimeline({required this.price});
   @override
   Widget build(BuildContext context) {
     const rows = [
@@ -836,44 +979,65 @@ class _TrialTimeline extends StatelessWidget {
       ('Day 12', "We'll email you a reminder", Icons.mark_email_unread_rounded),
       ('Day 14', 'Your membership begins', Icons.check_rounded),
     ];
-    return Column(key: const ValueKey('membership-trial-timeline'), children: [
-      for (var i = 0; i < rows.length; i++)
-        IntrinsicHeight(
-            child:
-                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-              width: 30,
-              child: Column(children: [
-                Container(
-                    width: 28,
-                    height: 28,
-                    decoration: const BoxDecoration(
-                        color: Color(0xFF3B82F6), shape: BoxShape.circle),
-                    child: Icon(rows[i].$3, size: 15, color: Colors.white)),
-                if (i < rows.length - 1)
+    return _Panel(
+        key: const ValueKey('membership-trial-timeline'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const FitnessText('How your free trial works',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 16),
+          for (var i = 0; i < rows.length; i++)
+            IntrinsicHeight(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  SizedBox(
+                      width: 28,
+                      child: Column(children: [
+                        Container(
+                            width: 28,
+                            height: 28,
+                            decoration: const BoxDecoration(
+                                color: _accent, shape: BoxShape.circle),
+                            child: Icon(rows[i].$3,
+                                size: 15, color: Colors.white)),
+                        if (i < rows.length - 1)
+                          Expanded(
+                              child: Container(
+                                  width: 1.5,
+                                  color: _accent.withValues(alpha: .55))),
+                      ])),
+                  const SizedBox(width: 14),
                   Expanded(
-                      child:
-                          Container(width: 1, color: const Color(0xFF3B82F6))),
-              ])),
-          const SizedBox(width: 16),
-          Expanded(
-              child: Padding(
-                  padding:
-                      EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 20),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FitnessText(rows[i].$1,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
-                        FitnessText(rows[i].$2,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: FitnessTheme.muted)),
-                      ]))),
-        ])),
-    ]);
+                      child: Padding(
+                          padding: EdgeInsets.only(
+                              top: 3, bottom: i == rows.length - 1 ? 0 : 18),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                FitnessText(rows[i].$1,
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 3),
+                                FitnessText(rows[i].$2,
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: FitnessTheme.muted)),
+                                // Day 14: the price billed once the trial
+                                // is over.
+                                if (i == rows.length - 1) ...[
+                                  const SizedBox(height: 3),
+                                  Text(price,
+                                      key: const ValueKey(
+                                          'membership-trial-price'),
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: FitnessTheme.silver)),
+                                ],
+                              ]))),
+                ])),
+        ]));
   }
 }

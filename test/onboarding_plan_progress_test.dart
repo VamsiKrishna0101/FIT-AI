@@ -81,7 +81,9 @@ void main() {
         'How old are you?',
         'Continue with monthly',
         'Continue with yearly',
-        'Billed {price} · auto-renews'
+        'Billed {price} · auto-renews',
+        'Yearly',
+        'How your free trial works'
       ]) {
         final translation = planCheckoutTranslation(language, phrase);
         expect(translation, isNotNull);
