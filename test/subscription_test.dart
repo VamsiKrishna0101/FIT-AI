@@ -271,22 +271,35 @@ void main() {
               child: child!),
           home: child);
   test('RevenueCat trial is shown only for an eligible free 14-day offer', () {
-    const twoWeeks = rc.IntroductoryPrice(0, 'Free', 'P2W', 1, rc.PeriodUnit.week, 2);
-    const fourteenDays = rc.IntroductoryPrice(0, 'Free', 'P14D', 1, rc.PeriodUnit.day, 14);
-    const paidIntro = rc.IntroductoryPrice(0.99, '\$0.99', 'P2W', 1, rc.PeriodUnit.week, 2);
-    const oneWeek = rc.IntroductoryPrice(0, 'Free', 'P1W', 1, rc.PeriodUnit.week, 1);
-    const monthIntro = rc.IntroductoryPrice(0, 'Free', 'P1M', 1, rc.PeriodUnit.month, 1);
+    const twoWeeks =
+        rc.IntroductoryPrice(0, 'Free', 'P2W', 1, rc.PeriodUnit.week, 2);
+    const fourteenDays =
+        rc.IntroductoryPrice(0, 'Free', 'P14D', 1, rc.PeriodUnit.day, 14);
+    const paidIntro =
+        rc.IntroductoryPrice(0.99, '\$0.99', 'P2W', 1, rc.PeriodUnit.week, 2);
+    const oneWeek =
+        rc.IntroductoryPrice(0, 'Free', 'P1W', 1, rc.PeriodUnit.week, 1);
+    const monthIntro =
+        rc.IntroductoryPrice(0, 'Free', 'P1M', 1, rc.PeriodUnit.month, 1);
     expect(revenueCatTrialDays(twoWeeks), 14);
     expect(revenueCatTrialDays(fourteenDays), 14);
-    expect(revenueCatTrialDays(twoWeeks,
-        rc.IntroEligibilityStatus.introEligibilityStatusEligible), 14);
+    expect(
+        revenueCatTrialDays(
+            twoWeeks, rc.IntroEligibilityStatus.introEligibilityStatusEligible),
+        14);
     // Android always reports unknown eligibility; the store still decides.
-    expect(revenueCatTrialDays(twoWeeks,
-        rc.IntroEligibilityStatus.introEligibilityStatusUnknown), 14);
-    expect(revenueCatTrialDays(twoWeeks,
-        rc.IntroEligibilityStatus.introEligibilityStatusIneligible), 0);
-    expect(revenueCatTrialDays(twoWeeks,
-        rc.IntroEligibilityStatus.introEligibilityStatusNoIntroOfferExists), 0);
+    expect(
+        revenueCatTrialDays(
+            twoWeeks, rc.IntroEligibilityStatus.introEligibilityStatusUnknown),
+        14);
+    expect(
+        revenueCatTrialDays(twoWeeks,
+            rc.IntroEligibilityStatus.introEligibilityStatusIneligible),
+        0);
+    expect(
+        revenueCatTrialDays(twoWeeks,
+            rc.IntroEligibilityStatus.introEligibilityStatusNoIntroOfferExists),
+        0);
     expect(revenueCatTrialDays(null), 0);
     expect(revenueCatTrialDays(paidIntro), 0);
     expect(revenueCatTrialDays(oneWeek), 7);
@@ -405,7 +418,8 @@ void main() {
     final service = PreviewMembership();
     await tester.pumpWidget(app(SubscriptionView(service: service)));
     await tester.pumpAndSettle();
-    expect(find.text('14 days free, then €99.99/year. Auto-renews.'), findsOneWidget);
+    expect(find.text('14 days free, then €99.99/year. Auto-renews.'),
+        findsOneWidget);
     expect(find.text('Not now'), findsNothing);
     // 4 membership benefits + the Day 14 trial timeline step.
     expect(find.byIcon(Icons.check_rounded), findsNWidgets(5));
@@ -416,7 +430,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('membership-monthly')));
     await tester.pumpAndSettle();
-    expect(find.text('14 days free, then €12.99/month. Auto-renews.'), findsOneWidget);
+    expect(find.text('14 days free, then €12.99/month. Auto-renews.'),
+        findsOneWidget);
     await tester.tap(find.text('Start my 14-day trial'));
     await tester.pumpAndSettle();
     expect(service.selected, 'monthly');
@@ -431,6 +446,66 @@ void main() {
     expect(find.text('Start my 14-day trial'), findsNothing);
     expect(find.text('Continue with yearly'), findsOneWidget);
     expect(find.text('Billed €99.99/year · auto-renews'), findsOneWidget);
+  });
+  testWidgets('App Review 3.1.2: paywall says what each plan includes',
+      (tester) async {
+    final service = PreviewMembership(iPhone: true);
+    await tester.pumpWidget(app(SubscriptionView(service: service)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
+    for (final benefit in membershipBenefits) {
+      expect(find.text(benefit), findsOneWidget);
+    }
+    final scroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-terms')), 150,
+        scrollable: scroll);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('12 months of training plans, workouts'),
+        findsOneWidget);
+    expect(
+        find.text(
+            'annual is a 1-year subscription that renews automatically for €99.99/year. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'),
+        findsOneWidget);
+    expect(
+        find.text(
+            'It starts with a 14-day free trial. Payment is charged to your App Store account when the trial ends.'),
+        findsOneWidget);
+    expect(
+        find.textContaining(
+            'canceled at least 24 hours before the end of the current period'),
+        findsOneWidget);
+    expect(find.text('Terms of Use (EULA)'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('membership-monthly')));
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining(
+            'monthly is a 1-month subscription that renews automatically for €12.99/month.'),
+        findsOneWidget);
+  });
+  testWidgets('paid plan without a trial says when payment is charged',
+      (tester) async {
+    await tester.pumpWidget(app(SubscriptionView(
+        service: PreviewMembership(state: 'expired', trial: false))));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-terms')), 150,
+        scrollable: find.byType(Scrollable).last);
+    expect(
+        find.text(
+            'Payment is charged to your Google Play account at confirmation of purchase.'),
+        findsOneWidget);
+    expect(find.textContaining('14-day free trial'), findsNothing);
+  });
+  testWidgets('members with access still see what the membership includes',
+      (tester) async {
+    await tester.pumpWidget(
+        app(SubscriptionView(service: PreviewMembership(state: 'trial'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Your membership is active'), findsOneWidget);
+    expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
+    expect(find.byKey(const ValueKey('membership-terms')), findsNothing);
   });
   testWidgets('missing prices and network failure keep access locked',
       (tester) async {
@@ -462,10 +537,9 @@ void main() {
     // App Review 3.1.2(c): what the subscription includes is shown even
     // when a free trial is offered.
     expect(find.text("What's included"), findsOneWidget);
-    expect(find.text('Weekly training plans built for your goal'),
-        findsOneWidget);
     expect(
-        find.text('Choose your membership', skipOffstage: false),
+        find.text('Weekly training plans built for your goal'), findsOneWidget);
+    expect(find.text('Choose your membership', skipOffstage: false),
         findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.text('We couldn’t load your plans.'), findsNothing);
@@ -796,8 +870,8 @@ void main() {
                     child: const Text('Plan preview')))))));
     await tester.tap(find.text('Plan preview'));
     await tester.pumpAndSettle();
-    expect(find.text('Cancel anytime in App Store.'), findsOneWidget);
-    expect(find.text('Cancel anytime in App Store.'), findsOneWidget);
+    expect(find.text('Cancel anytime in App Store'), findsOneWidget);
+    expect(find.text('Cancel anytime in App Store'), findsOneWidget);
     expect(find.textContaining('Google Play'), findsNothing);
     expect(find.textContaining('Apple Pay'), findsNothing);
     expect(find.byKey(const ValueKey('membership-close')), findsOneWidget);

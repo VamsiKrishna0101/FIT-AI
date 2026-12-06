@@ -242,8 +242,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                 child: Align(
                                                     alignment:
                                                         Alignment.centerLeft,
-                                                    child:
-                                                        SetcraftWordmark())),
+                                                    child: SetcraftWordmark())),
                                             if (!widget.blocking &&
                                                 Navigator.canPop(context))
                                               IconButton(
@@ -286,9 +285,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                         FontWeight.w600)),
                                             // App Review 3.1.2(c): always say
                                             // what each subscription period
-                                            // includes, also when a trial is
-                                            // offered.
-                                            if (!unlocked) ...[
+                                            // includes, in every state (trial,
+                                            // paid, already subscribed).
+                                            ...[
                                               const SizedBox(height: 20),
                                               const FitnessText(
                                                   "What's included",
@@ -299,8 +298,8 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                       fontWeight:
                                                           FontWeight.w600)),
                                               const SizedBox(height: 12),
-                                              for (final benefit in
-                                                  membershipBenefits)
+                                              for (final benefit
+                                                  in membershipBenefits)
                                                 Padding(
                                                     padding:
                                                         const EdgeInsets.only(
@@ -381,6 +380,14 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                               : () => setState(
                                                                   () => _interval =
                                                                       interval))),
+                                              if (offer != null &&
+                                                  issue == null)
+                                                _SubscriptionTerms(
+                                                    interval: _interval,
+                                                    offer: offer,
+                                                    trial: trial,
+                                                    price: renewal!,
+                                                    store: service.storeName),
                                               if (_refreshing &&
                                                   service.offers.isEmpty)
                                                 const Padding(
@@ -522,12 +529,12 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                           'Restore purchases',
                                                           _restore),
                                                       _legal(
-                                                          'Terms',
+                                                          'Terms of Use (EULA)',
                                                           () =>
                                                               service.openLegal(
                                                                   'termsUrl')),
                                                       _legal(
-                                                          'Privacy',
+                                                          'Privacy Policy',
                                                           () =>
                                                               service.openLegal(
                                                                   'privacyUrl')),
@@ -556,7 +563,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
           padding: const EdgeInsets.symmetric(horizontal: 1),
           minimumSize: const Size(40, 44)),
       onPressed: service.busy || _refreshing || _purchasing ? null : action,
-      child: FitnessText(label, style: const TextStyle(fontSize: 10)));
+      child: FitnessText(label, style: const TextStyle(fontSize: 11)));
 
   String _accessSummary(SubscriptionAccess access) {
     final end = access.state == 'trial' ? access.trialEnd : access.paidEnd;
@@ -674,14 +681,75 @@ class _PlanChoice extends StatelessWidget {
                           const SizedBox(height: 5),
                           FitnessText(
                               annual
-                                  ? 'Full access for 12 months · {price}/month, billed yearly'
-                                  : 'Full access for 1 month · billed monthly',
+                                  ? '12 months of training plans, workouts, nutrition tracking and body scans · {price}/month, billed yearly'
+                                  : '1 month of training plans, workouts, nutrition tracking and body scans · billed monthly',
                               values: {'price': month},
                               style: const TextStyle(
                                   fontSize: 12,
                                   height: 1.4,
                                   color: FitnessTheme.muted)),
                         ])))));
+  }
+}
+
+/// App Review 3.1.2: the subscription's name, length, price, what the price
+/// buys, and how renewal and cancellation work, next to the purchase button.
+class _SubscriptionTerms extends StatelessWidget {
+  final String interval;
+  final MembershipOffer offer;
+  final bool trial;
+  final String price;
+  final String store;
+  const _SubscriptionTerms(
+      {required this.interval,
+      required this.offer,
+      required this.trial,
+      required this.price,
+      required this.store});
+  @override
+  Widget build(BuildContext context) {
+    final annual = interval == 'annual';
+    final title = offer.product.title.trim();
+    final name = title.isNotEmpty
+        ? title
+        : fitnessText(
+            context,
+            annual
+                ? 'Setcraft yearly membership'
+                : 'Setcraft monthly membership');
+    final values = <String, Object>{
+      'name': name,
+      'price': price,
+      'store': store
+    };
+    const style =
+        TextStyle(fontSize: 11, height: 1.45, color: FitnessTheme.muted);
+    return Padding(
+        key: const ValueKey('membership-terms'),
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const FitnessText('Subscription details',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          FitnessText(
+              annual
+                  ? '{name} is a 1-year subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'
+                  : '{name} is a 1-month subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole month.',
+              values: values,
+              style: style),
+          const SizedBox(height: 4),
+          FitnessText(
+              trial
+                  ? 'It starts with a 14-day free trial. Payment is charged to your {store} account when the trial ends.'
+                  : 'Payment is charged to your {store} account at confirmation of purchase.',
+              values: values,
+              style: style),
+          const SizedBox(height: 4),
+          FitnessText(
+              'The subscription renews at the same price unless it is canceled at least 24 hours before the end of the current period. Manage or cancel it anytime in your {store} account settings.',
+              values: values,
+              style: style),
+        ]));
   }
 }
 
@@ -707,8 +775,7 @@ class _AvailabilityNotice extends StatelessWidget {
         'Membership is available in the iOS and Android app',
       SubscriptionCatalogIssue.setupPending =>
         'Your plan is saved · Please try again later',
-      SubscriptionCatalogIssue.storeUnavailable =>
-        'Open {store} and try again',
+      SubscriptionCatalogIssue.storeUnavailable => 'Open {store} and try again',
       SubscriptionCatalogIssue.productsMissing => 'Please try again shortly',
       SubscriptionCatalogIssue.connection =>
         detail ?? 'Please try again shortly',
