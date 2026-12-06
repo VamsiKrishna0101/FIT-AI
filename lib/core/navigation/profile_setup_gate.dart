@@ -1,9 +1,17 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/views/auth_view.dart';
 import '../../features/onboarding/views/onboarding_view.dart';
+import '../../features/profile/repositories/settings_repository.dart';
+import '../branding/setcraft_brand.dart';
 import '../branding/setcraft_launch_screen.dart';
 import '../cache/cache_scope.dart';
+import '../components/liquid_chrome_button.dart';
 import '../localization/fitness_text.dart';
+import '../network/api_client.dart';
+import '../theme/fitness_theme.dart';
+import 'onboarding_page_route.dart';
 
 /// Sign-in can outlive the profile after a data reset. Check the server before
 /// opening personalized features, including the adult-only photo review.
@@ -18,9 +26,12 @@ class ProfileSetupGate extends StatefulWidget {
   State<ProfileSetupGate> createState() => _ProfileSetupGateState();
 }
 
+enum _Problem { sessionEnded, offline, unavailable }
+
 class _ProfileSetupGateState extends State<ProfileSetupGate> {
   bool? _hasProfile;
-  String? _error;
+  _Problem? _problem;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -29,42 +40,196 @@ class _ProfileSetupGateState extends State<ProfileSetupGate> {
   }
 
   Future<void> _load() async {
-    setState(() => _error = null);
+    setState(() => _busy = true);
     final owner = await CacheScope.userId();
     try {
       final exists =
           await (widget.checkProfile ?? AuthRepository().hasProfile)();
       if (mounted && await CacheScope.userId() == owner && mounted) {
-        setState(() => _hasProfile = exists);
+        setState(() {
+          _hasProfile = exists;
+          _problem = null;
+        });
       }
     } catch (error) {
       if (mounted && await CacheScope.userId() == owner && mounted) {
-        setState(() => _error = AuthRepository.messageFor(error));
+        setState(() => _problem = _problemFor(error));
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  // Never show raw server text such as "Invalid or expired token".
+  static _Problem _problemFor(Object error) {
+    if (ApiClient.endedSession(error)) return _Problem.sessionEnded;
+    if (error is DioException &&
+        (error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.connectionTimeout ||
+            error.type == DioExceptionType.receiveTimeout ||
+            error.type == DioExceptionType.sendTimeout)) {
+      return _Problem.offline;
+    }
+    return _Problem.unavailable;
+  }
+
+  Future<void> _signInAgain() async {
+    setState(() => _busy = true);
+    try {
+      await SettingsRepository().signOut();
+    } catch (_) {
+      // Signing in again replaces any credentials left on the device.
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+        AppPageRoute<void>(page: const AuthView(initialSignIn: true)),
+        (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) {
-      return Scaffold(
-          body: SafeArea(
-              child: Center(
-                  child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const FitnessText('Could not load your profile'),
-          const SizedBox(height: 12),
-          FitnessText(_error!, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _load, child: const FitnessText('Try again')),
-        ]),
-      ))));
+    final problem = _problem;
+    if (problem != null) {
+      return _ProblemView(
+          problem: problem,
+          busy: _busy,
+          onRetry: _load,
+          onSignIn: _signInAgain);
     }
     return switch (_hasProfile) {
       true => widget.child,
       false => widget.setup ?? const OnboardingView(),
       null => const SetcraftLaunchScreen(),
     };
+  }
+}
+
+class _ProblemView extends StatelessWidget {
+  final _Problem problem;
+  final bool busy;
+  final VoidCallback onRetry, onSignIn;
+  const _ProblemView(
+      {required this.problem,
+      required this.busy,
+      required this.onRetry,
+      required this.onSignIn});
+
+  @override
+  Widget build(BuildContext context) {
+    final ended = problem == _Problem.sessionEnded;
+    final (icon, title, body) = switch (problem) {
+      _Problem.sessionEnded => (
+          Icons.lock_outline_rounded,
+          'Please sign in again',
+          'Your session has ended. Sign in to pick up where you left off.'
+        ),
+      _Problem.offline => (
+          Icons.wifi_off_rounded,
+          'Could not load your profile',
+          'Could not reach Setcraft. Check your connection and try again.'
+        ),
+      _Problem.unavailable => (
+          Icons.cloud_off_rounded,
+          'Could not load your profile',
+          'Please try again in a moment.'
+        ),
+    };
+    return FitnessTheme(
+        child: Scaffold(
+            key: const ValueKey('profile-problem'),
+            backgroundColor: Colors.black,
+            body: SafeArea(
+                child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Padding(
+                                  padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
+                                  child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: SetcraftWordmark())),
+                              Expanded(
+                                  child: Center(
+                                      child: SingleChildScrollView(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 32, vertical: 24),
+                                          child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                    width: 64,
+                                                    height: 64,
+                                                    decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: const Color(
+                                                            0x14FFFFFF),
+                                                        border: Border.all(
+                                                            color: const Color(
+                                                                0x33FFFFFF))),
+                                                    child: Icon(icon,
+                                                        size: 28,
+                                                        color: FitnessTheme
+                                                            .silver)),
+                                                const SizedBox(height: 22),
+                                                FitnessText(title,
+                                                    key: const ValueKey(
+                                                        'profile-problem-title'),
+                                                    textAlign: TextAlign.center,
+                                                    style: const TextStyle(
+                                                        fontSize: 22,
+                                                        height: 1.2,
+                                                        letterSpacing: -.5,
+                                                        fontWeight:
+                                                            FontWeight.w700)),
+                                                const SizedBox(height: 10),
+                                                FitnessText(body,
+                                                    textAlign: TextAlign.center,
+                                                    style: const TextStyle(
+                                                        fontSize: 14,
+                                                        height: 1.45,
+                                                        color: FitnessTheme
+                                                            .muted)),
+                                              ])))),
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        LiquidChromeButton(
+                                            key: const ValueKey(
+                                                'profile-problem-action'),
+                                            title:
+                                                ended ? 'Sign in' : 'Try again',
+                                            pill: true,
+                                            solid: true,
+                                            showArrow: false,
+                                            isLoading: busy,
+                                            onPressed: busy
+                                                ? null
+                                                : ended
+                                                    ? onSignIn
+                                                    : onRetry),
+                                        // A way out if retrying keeps failing.
+                                        if (!ended)
+                                          TextButton(
+                                              key: const ValueKey(
+                                                  'profile-problem-sign-in'),
+                                              style: TextButton.styleFrom(
+                                                  foregroundColor:
+                                                      FitnessTheme.muted,
+                                                  minimumSize:
+                                                      const Size(44, 44)),
+                                              onPressed: busy ? null : onSignIn,
+                                              child: const FitnessText(
+                                                  'Sign in again',
+                                                  style:
+                                                      TextStyle(fontSize: 13))),
+                                      ])),
+                            ]))))));
   }
 }

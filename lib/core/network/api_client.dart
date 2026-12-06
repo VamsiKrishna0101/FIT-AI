@@ -9,6 +9,14 @@ import '../cache/app_data_mode.dart';
 // MARK: - Production Async Dio API Client
 class ApiClient {
   static final subscriptionRequired = ValueNotifier<int>(0);
+
+  /// True when [error] is a 401 that could not be renewed because the server
+  /// rejected the refresh token (or none is stored): the session has ended
+  /// and the member must sign in again. A refresh that failed for any other
+  /// reason, like no connection, is not an ended session.
+  static bool endedSession(Object error) =>
+      error is DioException &&
+      error.requestOptions.extra['sessionEnded'] == true;
   static final ApiClient shared = ApiClient._();
   late final Dio _dio;
   Future<bool>? _renewing;
@@ -84,6 +92,7 @@ class ApiClient {
               header is String &&
               header.startsWith('Bearer ')) {
             final oldToken = header.substring(7);
+            var ended = false;
             try {
               if (await _renewSession(oldToken)) {
                 request.extra['sessionRetried'] = true;
@@ -92,9 +101,17 @@ class ApiClient {
                     'Bearer ${await SecureSessionStore.shared.accessToken}';
                 return handler.resolve(await _dio.fetch<dynamic>(request));
               }
+              final store = SecureSessionStore.shared;
+              ended = await store.accessToken == oldToken &&
+                  ((await store.refreshToken) ?? '').isEmpty;
+            } on DioException catch (failure) {
+              // The server refused the refresh token: expired or revoked.
+              ended = failure.requestOptions.path == Endpoints.refreshToken &&
+                  failure.response?.statusCode == 401;
             } catch (_) {
               /* Keep the original error; do not retry mutations again. */
             }
+            if (ended) request.extra['sessionEnded'] = true;
           }
           return handler.next(error);
         },
