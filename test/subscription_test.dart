@@ -92,6 +92,24 @@ class PreviewMembership extends SubscriptionService {
   }
 }
 
+/// Like the real service: `initialize()` skips the store catalogue for an
+/// account that already has access, so prices arrive only via loadProducts.
+class SubscribedWithoutPrices extends PreviewMembership {
+  int catalogLoads = 0;
+  SubscribedWithoutPrices()
+      : super(state: 'trial', prices: false, iPhone: true);
+  @override
+  Future<void> loadProducts() async {
+    catalogLoads++;
+    storeReady = true;
+    for (final interval in ['annual', 'monthly']) {
+      offers[interval] = exampleOffer(interval, trial: false);
+    }
+    activeProductId = 'monthly-product';
+    notifyListeners();
+  }
+}
+
 class StoreFixture extends Fake implements InAppPurchase {
   final stream = StreamController<List<PurchaseDetails>>.broadcast(sync: true);
   PurchaseParam? requested;
@@ -530,6 +548,46 @@ void main() {
     expect(find.text('Start my 14-day trial'), findsNothing);
     expect(find.text('Terms of Use (EULA)'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(service.purchases, 0);
+  });
+  testWidgets(
+      'App Review 3.1.2: a subscribed account loads prices and sees its plan',
+      (tester) async {
+    final service = SubscribedWithoutPrices();
+    await tester.pumpWidget(app(SubscriptionView(service: service)));
+    await tester.pumpAndSettle();
+    expect(service.catalogLoads, 1);
+    expect(find.text('Your membership is active'), findsOneWidget);
+    expect(find.textContaining('Connect to'), findsNothing);
+    expect(find.byKey(const ValueKey('membership-retry')), findsNothing);
+    final scroll = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-monthly')), 150,
+        scrollable: scroll);
+    expect(find.text('€99.99'), findsOneWidget);
+    expect(find.text('€12.99'), findsOneWidget);
+    // The member's own plan is marked; no radios, savings pitch or choosing.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('membership-monthly')),
+            matching: find.text('Current plan')),
+        findsOneWidget);
+    expect(find.text('Current plan'), findsOneWidget);
+    expect(find.textContaining('Save '), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('membership-annual')),
+        warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Current plan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('membership-terms')), 150,
+        scrollable: scroll);
+    expect(find.textContaining('1-year subscription that renews automatically'),
+        findsOneWidget);
+    expect(
+        find.textContaining('1-month subscription that renews automatically'),
+        findsOneWidget);
+    expect(find.textContaining('at confirmation of purchase'), findsNothing);
+    expect(find.text('Manage subscription'), findsOneWidget);
     expect(service.purchases, 0);
   });
   testWidgets('missing prices and network failure keep access locked',

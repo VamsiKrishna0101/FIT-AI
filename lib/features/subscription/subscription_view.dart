@@ -45,7 +45,8 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     final prepared = widget.preparation;
     if (prepared == null ||
         !identical(prepared.service, service) ||
-        !prepared.isCurrent) {
+        !prepared.isCurrent ||
+        _memberWithoutPrices) {
       _refresh();
     } else {
       _selectAvailableOffer();
@@ -58,6 +59,12 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     }
   }
 
+  // The service skips the store catalogue for members (no prices needed to
+  // open the app), but this screen always shows plans and prices: App Review
+  // accounts are often already subscribed (3.1.2c).
+  bool get _memberWithoutPrices =>
+      service.access?.hasAccess == true && service.offers.isEmpty;
+
   Future<void> _refresh() async {
     if (_refreshing) return;
     setState(() {
@@ -66,6 +73,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     });
     try {
       await service.initialize();
+      if (_memberWithoutPrices) await service.loadProducts();
       if (mounted) setState(_selectAvailableOffer);
     } catch (failure) {
       if (mounted) {
@@ -368,19 +376,31 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                       padding:
                                                           const EdgeInsets.only(
                                                               bottom: 10),
+                                                      // Members see a price list
+                                                      // with their own plan marked,
+                                                      // not a checkout to choose
+                                                      // from.
                                                       child: _PlanChoice(
                                                           key: ValueKey(
                                                               'membership-$interval'),
                                                           interval: interval,
                                                           offer: candidate,
-                                                          savings: interval ==
-                                                                  'annual'
+                                                          member: unlocked,
+                                                          savings: !unlocked &&
+                                                                  interval ==
+                                                                      'annual'
                                                               ? service
                                                                   .annualSavings
                                                               : null,
-                                                          selected: interval ==
-                                                              _interval,
-                                                          onTap: busy || pending
+                                                          selected: unlocked
+                                                              ? interval ==
+                                                                  service
+                                                                      .currentInterval
+                                                              : interval ==
+                                                                  _interval,
+                                                          onTap: unlocked ||
+                                                                  busy ||
+                                                                  pending
                                                               ? null
                                                               : () => setState(
                                                                   () => _interval =
@@ -393,11 +413,26 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                   issue == null) ...[
                                                 const SizedBox(height: 14),
                                                 _SubscriptionTerms(
-                                                    interval: _interval,
-                                                    offer: offer,
+                                                    member: unlocked,
                                                     trial: trial,
-                                                    price: renewal!,
-                                                    store: service.storeName),
+                                                    store: service.storeName,
+                                                    plans: [
+                                                      for (final interval
+                                                          in unlocked
+                                                              ? const [
+                                                                  'annual',
+                                                                  'monthly'
+                                                                ]
+                                                              : [_interval])
+                                                        if (service.offers[
+                                                                interval]
+                                                            case final plan?)
+                                                          (
+                                                            interval,
+                                                            plan,
+                                                            '${plan.price}/${fitnessText(context, interval == 'annual' ? 'year' : 'month')}'
+                                                          ),
+                                                    ]),
                                               ],
                                               if (_refreshing &&
                                                   service.offers.isEmpty)
@@ -706,6 +741,10 @@ class _PlanChoice extends StatelessWidget {
   final String interval;
   final MembershipOffer offer;
   final bool selected;
+
+  /// Members see the plans as a price list: no radio, and [selected] marks
+  /// the plan they are on as "Current plan".
+  final bool member;
   final int? savings;
   final VoidCallback? onTap;
   const _PlanChoice(
@@ -713,6 +752,7 @@ class _PlanChoice extends StatelessWidget {
       required this.interval,
       required this.offer,
       required this.selected,
+      this.member = false,
       this.savings,
       this.onTap});
   @override
@@ -756,14 +796,18 @@ class _PlanChoice extends StatelessWidget {
             FitnessText(annual ? 'Yearly' : 'Monthly',
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            if (annual && savings != null)
+            if ((member && selected) || (annual && savings != null))
               Container(
+                  key: member && selected
+                      ? const ValueKey('membership-current')
+                      : null,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                       color: _chip, borderRadius: BorderRadius.circular(99)),
-                  child: FitnessText('Save {percent}%',
-                      values: {'percent': savings!},
+                  child: FitnessText(
+                      member && selected ? 'Current plan' : 'Save {percent}%',
+                      values: {'percent': savings ?? 0},
                       style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
@@ -782,7 +826,7 @@ class _PlanChoice extends StatelessWidget {
       ],
     ]);
     return Semantics(
-        button: true,
+        button: !member,
         selected: selected,
         child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
@@ -809,8 +853,10 @@ class _PlanChoice extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Row(children: [
-                                _Radio(selected: selected),
-                                const SizedBox(width: 12),
+                                if (!member) ...[
+                                  _Radio(selected: selected),
+                                  const SizedBox(width: 12),
+                                ],
                                 Expanded(child: name),
                                 if (side) ...[
                                   const SizedBox(width: 12),
@@ -818,7 +864,8 @@ class _PlanChoice extends StatelessWidget {
                                 ],
                               ]),
                               Padding(
-                                  padding: const EdgeInsets.only(left: 34),
+                                  padding:
+                                      EdgeInsets.only(left: member ? 0 : 34),
                                   child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -868,33 +915,21 @@ class _Radio extends StatelessWidget {
 /// App Review 3.1.2: the subscription's name, length, price, what the price
 /// buys, and how renewal and cancellation work, next to the purchase button.
 class _SubscriptionTerms extends StatelessWidget {
-  final String interval;
-  final MembershipOffer offer;
+  /// Each plan to describe: its interval, offer and renewal price.
+  final List<(String, MembershipOffer, String)> plans;
   final bool trial;
-  final String price;
+
+  /// Members already bought, so both plans are described and the
+  /// "charged at purchase" line is left out.
+  final bool member;
   final String store;
   const _SubscriptionTerms(
-      {required this.interval,
-      required this.offer,
+      {required this.plans,
       required this.trial,
-      required this.price,
-      required this.store});
+      required this.store,
+      this.member = false});
   @override
   Widget build(BuildContext context) {
-    final annual = interval == 'annual';
-    final title = offer.product.title.trim();
-    final name = title.isNotEmpty
-        ? title
-        : fitnessText(
-            context,
-            annual
-                ? 'Setcraft yearly membership'
-                : 'Setcraft monthly membership');
-    final values = <String, Object>{
-      'name': name,
-      'price': price,
-      'store': store
-    };
     const style =
         TextStyle(fontSize: 11.5, height: 1.45, color: FitnessTheme.muted);
     return _Panel(
@@ -904,23 +939,36 @@ class _SubscriptionTerms extends StatelessWidget {
           const FitnessText('Subscription details',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          FitnessText(
-              annual
-                  ? '{name} is a 1-year subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'
-                  : '{name} is a 1-month subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole month.',
-              values: values,
-              style: style),
-          const SizedBox(height: 6),
-          FitnessText(
-              trial
-                  ? 'It starts with a 14-day free trial. Payment is charged to your {store} account when the trial ends.'
-                  : 'Payment is charged to your {store} account at confirmation of purchase.',
-              values: values,
-              style: style),
-          const SizedBox(height: 6),
+          for (final (interval, offer, price) in plans) ...[
+            FitnessText(
+                interval == 'annual'
+                    ? '{name} is a 1-year subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'
+                    : '{name} is a 1-month subscription that renews automatically for {price}. It includes training plans, guided workouts, nutrition tracking and body scans for the whole month.',
+                values: {
+                  'name': offer.product.title.trim().isNotEmpty
+                      ? offer.product.title.trim()
+                      : fitnessText(
+                          context,
+                          interval == 'annual'
+                              ? 'Setcraft yearly membership'
+                              : 'Setcraft monthly membership'),
+                  'price': price
+                },
+                style: style),
+            const SizedBox(height: 6),
+          ],
+          if (!member) ...[
+            FitnessText(
+                trial
+                    ? 'It starts with a 14-day free trial. Payment is charged to your {store} account when the trial ends.'
+                    : 'Payment is charged to your {store} account at confirmation of purchase.',
+                values: {'store': store},
+                style: style),
+            const SizedBox(height: 6),
+          ],
           FitnessText(
               'The subscription renews at the same price unless it is canceled at least 24 hours before the end of the current period. Manage or cancel it anytime in your {store} account settings.',
-              values: values,
+              values: {'store': store},
               style: style),
         ]));
   }

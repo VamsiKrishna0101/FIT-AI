@@ -83,7 +83,8 @@ void main() {
         'Continue with yearly',
         'Billed {price} · auto-renews',
         'Yearly',
-        'How your free trial works'
+        'How your free trial works',
+        'Current plan'
       ]) {
         final translation = planCheckoutTranslation(language, phrase);
         expect(translation, isNotNull);

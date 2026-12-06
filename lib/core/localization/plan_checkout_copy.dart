@@ -1,5 +1,6 @@
 const _locales = ['de', 'fr', 'sv', 'no', 'da', 'nl', 'es', 'it'];
 const _copy = <String, List<String>>{
+  "Current plan": ["Aktueller Plan", "Formule actuelle", "Nuvarande plan", "Nåværende plan", "Nuværende plan", "Huidig plan", "Plan actual", "Piano attuale"],
   "Membership plans": ["Mitgliedschaftspläne", "Formules d’abonnement", "Medlemskapsplaner", "Medlemskapsplaner", "Medlemskabsplaner", "Lidmaatschapsplannen", "Planes de suscripción", "Piani di abbonamento"],
   "Manage subscription": ["Abo verwalten", "Gérer l’abonnement", "Hantera prenumeration", "Administrer abonnement", "Administrer abonnement", "Abonnement beheren", "Gestionar suscripción", "Gestisci abbonamento"],
   "Opening subscription settings": ["Abo-Einstellungen werden geöffnet", "Ouverture des réglages d’abonnement", "Öppnar prenumerationsinställningar", "Åpner abonnementsinnstillinger", "Åbner abonnementsindstillinger", "Abonnementsinstellingen openen", "Abriendo ajustes de suscripción", "Apertura impostazioni abbonamento"],

@@ -90,6 +90,21 @@ class SubscriptionService extends ChangeNotifier {
   bool busy = false, storeReady = false, awaitingConfirmation = false;
   SubscriptionCatalogIssue? catalogIssue;
   String? catalogError;
+
+  /// The store product a member is subscribed to, when the store reports it.
+  String? activeProductId;
+
+  /// 'annual' or 'monthly' for a member whose plan is known, otherwise null.
+  String? get currentInterval {
+    final id = activeProductId;
+    if (id == null || access?.hasAccess != true) return null;
+    for (final offer in offers.entries) {
+      final product = offer.value.product.id;
+      if (id == product || id.startsWith('$product:')) return offer.key;
+    }
+    return null;
+  }
+
   Future<void>? _initializing;
   int? _initializingRevision;
   StreamSubscription<List<PurchaseDetails>>? _purchases;
@@ -114,7 +129,8 @@ class SubscriptionService extends ChangeNotifier {
     final user = await SecureSessionStore.shared.userId;
     if (user == null) throw StateError('Please sign in again.');
     final key = ios
-        ? const String.fromEnvironment('REVENUECAT_IOS_KEY', defaultValue: 'appl_JeWpuFoZFkyUzLKctzvLubqjHYi')
+        ? const String.fromEnvironment('REVENUECAT_IOS_KEY',
+            defaultValue: 'appl_JeWpuFoZFkyUzLKctzvLubqjHYi')
         : const String.fromEnvironment('REVENUECAT_ANDROID_KEY');
     if (key.isEmpty) {
       throw StateError('Store billing is not configured for this release.');
@@ -216,6 +232,7 @@ class SubscriptionService extends ChangeNotifier {
       awaitingConfirmation = false;
       catalogIssue = null;
       catalogError = null;
+      activeProductId = null;
       _owner = owner;
     }
     if (owner == null) {
@@ -257,7 +274,8 @@ class SubscriptionService extends ChangeNotifier {
         // 14-day introductory offer the customer has not already used.
         var eligibility = <String, rc.IntroEligibility>{};
         try {
-          eligibility = await rc.Purchases.checkTrialOrIntroductoryPriceEligibility([
+          eligibility =
+              await rc.Purchases.checkTrialOrIntroductoryPriceEligibility([
             for (final package in [offering.monthly, offering.annual])
               if (package != null) package.storeProduct.identifier,
           ]);
@@ -287,6 +305,20 @@ class SubscriptionService extends ChangeNotifier {
                       14
                   ? 14
                   : 0);
+        }
+      }
+      // Members see which plan they are on.
+      activeProductId = null;
+      if (access?.hasAccess == true) {
+        try {
+          final info = await rc.Purchases.getCustomerInfo();
+          if (owner != await SecureSessionStore.shared.userId) return;
+          activeProductId = info.entitlements.active.values
+                  .map((entitlement) => entitlement.productIdentifier)
+                  .firstOrNull ??
+              info.activeSubscriptions.firstOrNull;
+        } catch (failure) {
+          debugPrint('RevenueCat customer info unavailable');
         }
       }
       // Prices and trials come only from the store. With no store products the
@@ -473,7 +505,8 @@ class SubscriptionService extends ChangeNotifier {
           try {
             await rc.Purchases.purchasePackage(selected!.package!);
           } on PlatformException catch (e) {
-            if (e.code == '1' || e.message?.toLowerCase().contains('cancel') == true) {
+            if (e.code == '1' ||
+                e.message?.toLowerCase().contains('cancel') == true) {
               return;
             }
             rethrow;
@@ -679,8 +712,10 @@ class SubscriptionService extends ChangeNotifier {
 int revenueCatTrialDays(rc.IntroductoryPrice? intro,
     [rc.IntroEligibilityStatus? eligibility]) {
   if (intro == null || intro.price != 0) return 0;
-  if (eligibility == rc.IntroEligibilityStatus.introEligibilityStatusIneligible ||
-      eligibility == rc.IntroEligibilityStatus.introEligibilityStatusNoIntroOfferExists) {
+  if (eligibility ==
+          rc.IntroEligibilityStatus.introEligibilityStatusIneligible ||
+      eligibility ==
+          rc.IntroEligibilityStatus.introEligibilityStatusNoIntroOfferExists) {
     return 0;
   }
   return switch (intro.periodUnit) {
