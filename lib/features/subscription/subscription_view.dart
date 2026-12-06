@@ -613,8 +613,7 @@ const membershipBenefits = [
   'Body scans and progress charts',
 ];
 
-const _accent = Color(0xFF3B82F6);
-const _accentSoft = Color(0xFF8DB6FF);
+const _chip = Color(0xFFF2F2F2);
 
 /// A dark rounded box that groups one part of the paywall. No images: the
 /// look comes from borders and a soft gradient only.
@@ -647,18 +646,19 @@ class _Eyebrow extends StatelessWidget {
           key: const ValueKey('membership-eyebrow'),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-              color: const Color(0x1F3B82F6),
+              color: const Color(0x14FFFFFF),
               borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: const Color(0x553B82F6))),
+              border: Border.all(color: const Color(0x33FFFFFF))),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.check_circle_rounded, size: 14, color: _accentSoft),
+            Icon(Icons.check_circle_rounded,
+                size: 14, color: FitnessTheme.silver),
             SizedBox(width: 6),
             Flexible(
                 child: FitnessText('Your plan is ready',
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _accentSoft))),
+                        color: FitnessTheme.silver))),
           ])));
 }
 
@@ -681,9 +681,9 @@ class _IncludedBox extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: const BoxDecoration(
-                        color: Color(0x263B82F6), shape: BoxShape.circle),
+                        color: Color(0x1AFFFFFF), shape: BoxShape.circle),
                     child: const Icon(Icons.check_rounded,
-                        size: 14, color: _accentSoft)),
+                        size: 14, color: FitnessTheme.silver)),
                 const SizedBox(width: 12),
                 Expanded(
                     child: Padding(
@@ -761,13 +761,13 @@ class _PlanChoice extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                      color: _accent, borderRadius: BorderRadius.circular(99)),
+                      color: _chip, borderRadius: BorderRadius.circular(99)),
                   child: FitnessText('Save {percent}%',
                       values: {'percent': savings!},
                       style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white))),
+                          color: Colors.black))),
           ]),
       // App Review 3.1.2: show the auto-renewing subscription's name as set
       // in the store.
@@ -997,14 +997,13 @@ class _TrialTimeline extends StatelessWidget {
                             width: 28,
                             height: 28,
                             decoration: const BoxDecoration(
-                                color: _accent, shape: BoxShape.circle),
+                                color: _chip, shape: BoxShape.circle),
                             child: Icon(rows[i].$3,
-                                size: 15, color: Colors.white)),
+                                size: 15, color: Colors.black)),
                         if (i < rows.length - 1)
                           Expanded(
                               child: Container(
-                                  width: 1.5,
-                                  color: _accent.withValues(alpha: .55))),
+                                  width: 1.5, color: const Color(0x40FFFFFF))),
                       ])),
                   const SizedBox(width: 14),
                   Expanded(
