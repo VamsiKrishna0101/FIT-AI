@@ -149,6 +149,42 @@ void main() {
     expect(await CacheScope.userId(), 'signed-in-owner');
   });
   test(
+      'sign-up from the login page creates the account without answers and keeps the draft',
+      () async {
+    final adapter = _Adapter(),
+        original = ApiClient.shared.client.httpClientAdapter;
+    ApiClient.shared.client.httpClientAdapter = adapter;
+    addTearDown(() => ApiClient.shared.client.httpClientAdapter = original);
+    // A setup started earlier on this device, not finished.
+    final partial = OnboardingDraft(name: 'Partial member', age: 31);
+    await partial.save();
+    final auth = await AuthRepository().registerVerifiedEmail(
+        email: 'synthetic@example.test',
+        password: 'synthetic-password',
+        draft: await OnboardingDraft.load(),
+        requireProfile: false);
+    expect(auth.user.id, 'signed-in-owner');
+    expect(adapter.registration?['email'], 'synthetic@example.test');
+    expect(adapter.registration?.containsKey('onboarding'), isFalse);
+    // Onboarding can continue from the answers already given.
+    expect((await OnboardingDraft.load()).name, 'Partial member');
+    expect(await SecureSessionStore.shared.userId, 'signed-in-owner');
+  });
+  test('sign-up at the end of onboarding still asks for missing answers',
+      () async {
+    final adapter = _Adapter(),
+        original = ApiClient.shared.client.httpClientAdapter;
+    ApiClient.shared.client.httpClientAdapter = adapter;
+    addTearDown(() => ApiClient.shared.client.httpClientAdapter = original);
+    await expectLater(
+        AuthRepository().registerVerifiedEmail(
+            email: 'synthetic@example.test',
+            password: 'synthetic-password',
+            draft: OnboardingDraft(name: 'Partial member')),
+        throwsA(isA<AuthFlowException>()));
+    expect(adapter.registration, isNull);
+  });
+  test(
       'existing token-only sessions recover cache identity without logging in again',
       () async {
     FlutterSecureStorage.setMockInitialValues(

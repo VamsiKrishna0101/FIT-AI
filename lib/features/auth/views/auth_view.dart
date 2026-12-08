@@ -127,6 +127,8 @@ class _AuthViewState extends State<AuthView> {
               email: email,
               password: password,
               draft: draft,
+              // From the login page the answers come after, in onboarding.
+              requireProfile: widget.controller != null,
             );
             widget.controller?.finish();
             return auth;

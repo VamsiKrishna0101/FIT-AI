@@ -110,6 +110,7 @@ class EntryAuth extends AuthRepository {
 
 class EntryRegistration extends EntryAuth {
   int sent = 0, registered = 0;
+  bool? requiredProfile;
   @override
   Future<void> sendOtp(String email) async {
     sent++;
@@ -121,8 +122,10 @@ class EntryRegistration extends EntryAuth {
   Future<AuthResponse> registerVerifiedEmail(
       {required String email,
       required String password,
-      required OnboardingDraft draft}) async {
+      required OnboardingDraft draft,
+      bool requireProfile = true}) async {
     registered++;
+    requiredProfile = requireProfile;
     return AuthResponse(
         accessToken: 'synthetic-token',
         refreshToken: 'synthetic-refresh',
@@ -256,6 +259,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Could not open account — try again'), findsOneWidget);
       expect(auth.registered, 1);
+      // Sign-up from the login page has no answers yet; onboarding follows.
+      expect(auth.requiredProfile, false);
       await tester.ensureVisible(find.byType(LiquidChromeButton));
       await tester.tap(find.byType(LiquidChromeButton));
       await tester.pumpAndSettle();

@@ -27,22 +27,30 @@ class AuthRepository {
     );
   }
 
+  /// From onboarding, the answers are saved with the new account. From the
+  /// login page there are none yet: only the account is created and
+  /// onboarding follows, as after Apple or Google sign-in.
   Future<AuthResponse> registerVerifiedEmail({
     required String email,
     required String password,
     required OnboardingDraft draft,
+    bool requireProfile = true,
   }) async {
+    final profile = requireProfile || _missingAnswers(draft).isEmpty
+        ? _onboardingPayload(draft)
+        : null;
     final response = await _api.post<Map<String, dynamic>>(
       Endpoints.register,
       data: {
         'email': email,
         'password': password,
-        'onboarding': _onboardingPayload(draft),
+        if (profile != null) 'onboarding': profile,
       },
     );
     final auth = AuthResponse.fromJson(response.data!);
     await _persistSession(auth);
-    await OnboardingDraft.clear();
+    // Answers not saved yet stay on this device for onboarding to continue.
+    if (profile != null) await OnboardingDraft.clear();
     return auth;
   }
 
@@ -117,8 +125,7 @@ class AuthRepository {
     }
   }
 
-  Map<String, dynamic> _onboardingPayload(OnboardingDraft draft) {
-    final equipment = EquipmentCatalog.backendCategories(draft.equipmentIds);
+  List<String> _missingAnswers(OnboardingDraft draft) {
     final requiredValues = <String, Object?>{
       'goal': draft.workingToward,
       'name': draft.name,
@@ -136,7 +143,15 @@ class AuthRepository {
         .where((entry) => entry.value == null)
         .map((entry) => entry.key)
         .toList();
-    if (equipment.isEmpty) missing.add('equipment');
+    if (EquipmentCatalog.backendCategories(draft.equipmentIds).isEmpty) {
+      missing.add('equipment');
+    }
+    return missing;
+  }
+
+  Map<String, dynamic> _onboardingPayload(OnboardingDraft draft) {
+    final equipment = EquipmentCatalog.backendCategories(draft.equipmentIds);
+    final missing = _missingAnswers(draft);
     if (missing.isNotEmpty) {
       throw AuthFlowException(
         'Your setup is incomplete (${missing.join(', ')}). Go back and finish those choices first.',
