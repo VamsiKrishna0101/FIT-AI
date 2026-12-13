@@ -139,6 +139,12 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     _verified();
   }
 
+  Future<void> _redeem() async {
+    if (service.busy) return;
+    _awaitingUnlock = true;
+    await service.redeemCode();
+  }
+
   Future<void> _manage() async {
     if (_managing || service.busy) return;
     setState(() => _managing = true);
@@ -600,6 +606,11 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                                           .center,
                                                                   spacing: 12,
                                                                   children: [
+                                                                    if (!unlocked &&
+                                                                        service.canRedeemCode)
+                                                                      _legal(
+                                                                          'Have a code?',
+                                                                          _redeem),
                                                                     _legal(
                                                                         'Restore purchases',
                                                                         _restore),

@@ -639,6 +639,43 @@ class SubscriptionService extends ChangeNotifier {
     }
   }
 
+  /// Offer codes (e.g. SANTA) are redeemed in Apple's own sheet, iOS only.
+  bool get canRedeemCode => ios && _usesRevenueCat;
+  rc.CustomerInfoUpdateListener? _codeListener;
+
+  Future<void> redeemCode() => _run(() async {
+        if (!canRedeemCode) {
+          throw StateError('Codes can be redeemed in the App Store app.');
+        }
+        final owner = await SecureSessionStore.shared.userId;
+        if (owner == null) throw StateError('Please sign in again.');
+        await _configureRevenueCat();
+        _watchRedemption(owner);
+        // Returns once the sheet is shown, not when a code is redeemed;
+        // the listener below syncs access when the purchase lands.
+        await rc.Purchases.presentCodeRedemptionSheet();
+      });
+
+  void _watchRedemption(String owner) {
+    if (_codeListener != null) return;
+    _codeListener = (info) {
+      if (info.entitlements.active.isEmpty) return;
+      _stopWatchingRedemption();
+      unawaited(_syncRevenueCat(owner).catchError((Object failure) {
+        error = message(failure);
+        notifyListeners();
+      }));
+    };
+    rc.Purchases.addCustomerInfoUpdateListener(_codeListener!);
+  }
+
+  void _stopWatchingRedemption() {
+    final listener = _codeListener;
+    if (listener == null) return;
+    _codeListener = null;
+    rc.Purchases.removeCustomerInfoUpdateListener(listener);
+  }
+
   Future<void> manage() => _run(() async {
         if (_usesRevenueCat) {
           final owner = await SecureSessionStore.shared.userId;
@@ -703,6 +740,7 @@ class SubscriptionService extends ChangeNotifier {
   @override
   void dispose() {
     _purchases?.cancel();
+    _stopWatchingRedemption();
     super.dispose();
   }
 }
