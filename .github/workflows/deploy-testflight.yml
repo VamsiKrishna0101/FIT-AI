@@ -230,7 +230,6 @@ jobs:
           # Build signed IPA using custom ExportOptions
           BUILD_NUM=${{ github.run_number }}
           flutter build ipa --release \
-            --build-name="1.0.0" \
             --build-number="$BUILD_NUM" \
             --dart-define="SETCRAFT_API_BASE_URL=$BACKEND_URL" \
             --export-options-plist=$RUNNER_TEMP/ExportOptions.plist \
