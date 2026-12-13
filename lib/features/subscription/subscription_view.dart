@@ -411,6 +411,22 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                               : () => setState(
                                                                   () => _interval =
                                                                       interval))),
+                                              // Below the plan cards, outline and
+                                              // no price text, so the billed amount
+                                              // stays the most prominent pricing
+                                              // element (App Store subscription
+                                              // guidance). Apple's sheet shows the
+                                              // offer once a code is typed.
+                                              if (!unlocked &&
+                                                  service.canRedeemCode) ...[
+                                                const SizedBox(height: 4),
+                                                _CodeButton(
+                                                    onPressed: service.busy ||
+                                                            _refreshing ||
+                                                            _purchasing
+                                                        ? null
+                                                        : _redeem),
+                                              ],
                                               if (trial && renewal != null) ...[
                                                 const SizedBox(height: 14),
                                                 _TrialTimeline(price: renewal),
@@ -606,11 +622,6 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                                                           .center,
                                                                   spacing: 12,
                                                                   children: [
-                                                                    if (!unlocked &&
-                                                                        service.canRedeemCode)
-                                                                      _legal(
-                                                                          'Have a code?',
-                                                                          _redeem),
                                                                     _legal(
                                                                         'Restore purchases',
                                                                         _restore),
@@ -649,6 +660,29 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             : 'Membership active until {date}',
         values: {'date': date});
   }
+}
+
+/// Opens Apple's offer code sheet (iOS). Secondary style on purpose.
+class _CodeButton extends StatelessWidget {
+  const _CodeButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+          key: const ValueKey('membership-redeem-code'),
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              disabledForegroundColor: FitnessTheme.muted,
+              side: const BorderSide(color: Color(0xFF5A5A5E)),
+              minimumSize: const Size(0, 52),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26))),
+          icon: const Icon(Icons.local_offer_outlined, size: 19),
+          label: const FitnessText('Have a code?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))));
 }
 
 /// What a Setcraft membership unlocks, shown on the paywall for every plan.
