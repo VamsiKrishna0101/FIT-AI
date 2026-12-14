@@ -109,14 +109,9 @@ class _AuthViewState extends State<AuthView> {
 
       final draft = widget.controller?.draft ?? await OnboardingDraft.load();
       if (!mounted) return;
-      final result = await showModalBottomSheet<AuthResponse>(
-        sheetAnimationStyle: DSMotion.sheetStyle(context),
-        context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        barrierColor: Colors.black.withValues(alpha: 0.72),
-        builder: (sheetContext) => _OtpVerificationSheet(
+      final result =
+          await Navigator.of(context).push<AuthResponse>(AppPageRoute(
+        page: _OtpVerificationScreen(
           email: email,
           copy: _copy,
           onResend: () => _repository.sendOtp(email),
@@ -134,7 +129,7 @@ class _AuthViewState extends State<AuthView> {
             return auth;
           },
         ),
-      );
+      ));
       if (result != null && mounted) {
         _pendingAccount = _PendingAccountEntry(
             result.user.id, credentialRevision,
@@ -292,8 +287,8 @@ class _AuthViewState extends State<AuthView> {
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         const Center(
-                                            child: SetcraftWordmark(
-                                                markSize: 34)),
+                                            child:
+                                                SetcraftWordmark(markSize: 34)),
                                         const SizedBox(height: 30),
                                         Text(copy.title(_isSignIn),
                                             textAlign: TextAlign.center,
@@ -631,14 +626,14 @@ class _InlineError extends StatelessWidget {
   }
 }
 
-class _OtpVerificationSheet extends StatefulWidget {
+class _OtpVerificationScreen extends StatefulWidget {
   final String email;
   final AuthCopy copy;
   final Future<void> Function() onResend;
   final Future<void> Function(String otp) onVerifyOtp;
   final Future<AuthResponse> Function() onRegister;
 
-  const _OtpVerificationSheet({
+  const _OtpVerificationScreen({
     required this.email,
     required this.copy,
     required this.onResend,
@@ -647,10 +642,10 @@ class _OtpVerificationSheet extends StatefulWidget {
   });
 
   @override
-  State<_OtpVerificationSheet> createState() => _OtpVerificationSheetState();
+  State<_OtpVerificationScreen> createState() => _OtpVerificationScreenState();
 }
 
-class _OtpVerificationSheetState extends State<_OtpVerificationSheet> {
+class _OtpVerificationScreenState extends State<_OtpVerificationScreen> {
   final _otpController = TextEditingController();
   final _otpFocus = FocusNode();
   Timer? _resendTimer;
@@ -759,155 +754,144 @@ class _OtpVerificationSheetState extends State<_OtpVerificationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: keyboardInset),
-        child: SingleChildScrollView(
-          child: Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF121316),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
-                width: 0.8,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Spacer(),
-                      Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: _isVerifying
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        tooltip: MaterialLocalizations.of(context)
-                            .closeButtonTooltip,
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: Colors.white.withValues(alpha: 0.50),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Container(
-                      width: 52,
-                      constraints: const BoxConstraints(minHeight: 52),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.08),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.mark_email_read_outlined,
-                        size: 24,
-                        color: Colors.white,
-                      ),
+    return PopScope(
+      canPop: !_isVerifying,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          key: const ValueKey('otp-verification-screen'),
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12, top: 4),
+                    child: IconButton(
+                      key: const ValueKey('otp-back-button'),
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: _isVerifying
+                          ? null
+                          : () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back_rounded,
+                          color: Colors.white),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.copy.otpTitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.copy.codeDescription(widget.email),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFF8E8E93),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      height: 1.4,
-                      letterSpacing: -0.15,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  OtpCodeField(
-                    controller: _otpController,
-                    focusNode: _otpFocus,
-                    onSubmitted: (_) => _verify(),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 14),
-                    _InlineError(message: _errorMessage!),
-                  ],
-                  const SizedBox(height: 16),
-                  Center(
-                    child: TextButton(
-                      onPressed:
-                          _resendSeconds == 0 && !_isResending ? _resend : null,
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF8E8E93),
-                        textStyle: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.15,
-                        ),
-                      ),
-                      child: _isResending
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              _resendSeconds == 0
-                                  ? widget.copy.resend
-                                  : widget.copy.resendCountdown(_resendSeconds),
-                              style: TextStyle(
-                                color: _resendSeconds == 0
-                                    ? Colors.white
-                                    : const Color(0xFF8E8E93),
-                                fontWeight: _resendSeconds == 0
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 52,
+                            constraints: const BoxConstraints(minHeight: 52),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.08),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                width: 0.8,
                               ),
                             ),
+                            child: const Icon(
+                              Icons.mark_email_read_outlined,
+                              size: 24,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          widget.copy.otpTitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          widget.copy.codeDescription(widget.email),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF8E8E93),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                            height: 1.4,
+                            letterSpacing: -0.15,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        OtpCodeField(
+                          controller: _otpController,
+                          focusNode: _otpFocus,
+                          onSubmitted: (_) => _verify(),
+                        ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 14),
+                          _InlineError(message: _errorMessage!),
+                        ],
+                        const SizedBox(height: 16),
+                        Center(
+                          child: TextButton(
+                            onPressed: _resendSeconds == 0 && !_isResending
+                                ? _resend
+                                : null,
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF8E8E93),
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: -0.15,
+                              ),
+                            ),
+                            child: _isResending
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    _resendSeconds == 0
+                                        ? widget.copy.resend
+                                        : widget.copy
+                                            .resendCountdown(_resendSeconds),
+                                    style: TextStyle(
+                                      color: _resendSeconds == 0
+                                          ? Colors.white
+                                          : const Color(0xFF8E8E93),
+                                      fontWeight: _resendSeconds == 0
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LiquidChromeButton(
+                          title: widget.copy.verify,
+                          isLoading: _isVerifying,
+                          onPressed: _isVerifying ? null : _verify,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  LiquidChromeButton(
-                    title: widget.copy.verify,
-                    isLoading: _isVerifying,
-                    onPressed: _isVerifying ? null : _verify,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
