@@ -35,11 +35,15 @@ class LiquidSilverBottomBar extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
   final List<String> labels;
+
+  /// Wraps each tab's button, for example so a guided tour can point at it.
+  final Widget Function(int index, Widget button)? wrapTab;
   const LiquidSilverBottomBar({
     super.key,
     required this.selectedIndex,
     required this.onTabSelected,
     required this.labels,
+    this.wrapTab,
   })  : assert(labels.length == 4),
         assert(selectedIndex >= 0 && selectedIndex < 4);
 
@@ -256,7 +260,10 @@ class _LiquidSilverBottomBarState extends State<LiquidSilverBottomBar>
                           ),
                           Row(children: [
                             for (var index = 0; index < 4; index++)
-                              Expanded(child: _tab(index, duration)),
+                              Expanded(
+                                  child: widget.wrapTab?.call(
+                                          index, _tab(index, duration)) ??
+                                      _tab(index, duration)),
                           ]),
                         ]),
                       ),
@@ -290,8 +297,8 @@ class _LiquidSilverBottomBarState extends State<LiquidSilverBottomBar>
           hoverColor: const Color(0x0AFFFFFF),
           highlightColor: Colors.transparent,
           child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(
-                end: selected ? DSColors.navGlassText : _unselected),
+            tween:
+                ColorTween(end: selected ? DSColors.navGlassText : _unselected),
             duration: duration,
             curve: DSMotion.effects,
             builder: (context, color, _) => _TabFace(
@@ -492,8 +499,8 @@ class _SelectionPillState extends State<_SelectionPill>
               .clamp(width / 2, widget.width - width / 2);
           final fill = widget.highContrast
               ? const Color(0xFF535A63)
-              : Color.lerp(const Color(0x24FFFFFF), const Color(0x30FFFFFF),
-                  pressure)!;
+              : Color.lerp(
+                  const Color(0x24FFFFFF), const Color(0x30FFFFFF), pressure)!;
           return Positioned(
             left: center - width / 2,
             top: _pillInset,

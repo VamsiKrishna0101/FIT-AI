@@ -117,7 +117,7 @@ class StarterPlanView extends StatefulWidget {
       this.initialRun,
       this.profileLoader,
       this.onSignOut,
-      this.requestAiConsent = ensureAiSharingConsent,
+      this.requestAiConsent = continueWithPlanner,
       required this.onComplete});
   @override
   State<StarterPlanView> createState() => _StarterPlanViewState();
@@ -269,7 +269,7 @@ class _StarterPlanViewState extends State<StarterPlanView>
         if (!approved) {
           // Declining must not leave an endless loading screen.
           setState(() => _error =
-              'Your plan is created with AI planning. Your answers are saved, so you can agree whenever you are ready.');
+              'Your answers are saved. Start your plan when you are ready.');
           return;
         }
       }

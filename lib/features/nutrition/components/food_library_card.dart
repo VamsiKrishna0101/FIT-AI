@@ -40,7 +40,7 @@ class FoodLibraryCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                        Text(food.name,
+                        Text(food.familyName ?? food.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -49,7 +49,10 @@ class FoodLibraryCard extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                                 color: Colors.white)),
                         const SizedBox(height: 6),
-                        Text('${foodPortionLabel(context, food)} · $protein',
+                        Text(
+                            food.variants.isEmpty
+                                ? '${foodPortionLabel(context, food)} · $protein'
+                                : '${food.variants.length} ${fitnessText(context, 'options')}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -58,20 +61,24 @@ class FoodLibraryCard extends StatelessWidget {
                                 color: DSColors.muted)),
                       ])),
                   const SizedBox(width: 12),
-                  Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(calories,
-                            style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: DSColors.silver)),
-                        const SizedBox(height: 3),
-                        const Text('kcal',
-                            style:
-                                TextStyle(fontSize: 10, color: DSColors.muted)),
-                      ]),
+                  if (food.variants.isNotEmpty)
+                    const Icon(Icons.chevron_right_rounded,
+                        color: DSColors.silver)
+                  else
+                    Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(calories,
+                              style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: DSColors.silver)),
+                          const SizedBox(height: 3),
+                          const Text('kcal',
+                              style: TextStyle(
+                                  fontSize: 10, color: DSColors.muted)),
+                        ]),
                 ]))),
       ),
     );

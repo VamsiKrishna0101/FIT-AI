@@ -32,6 +32,7 @@ import '../../planner/repositories/weekly_plan_repository.dart';
 import '../components/reschedule_workout_sheet.dart';
 import '../../../core/theme/fitness_theme.dart';
 import '../../onboarding/components/coach_mascot.dart';
+import '../../tour/mochi_tour.dart';
 
 class TrainView extends StatefulWidget {
   final bool standalone;
@@ -50,7 +51,19 @@ class TrainView extends StatefulWidget {
   State<TrainView> createState() => _TrainViewState();
 }
 
-class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
+class _TrainViewState extends State<TrainView>
+    with WidgetsBindingObserver, MochiTourHost<TrainView> {
+  @override
+  MochiTourTab get tourTab => MochiTourTab.train;
+
+  @override
+  bool get tourReady =>
+      !widget.standalone &&
+      !widget.editOnly &&
+      widget.isActive &&
+      !_loading &&
+      _day != null;
+
   String _date = CacheScope.todayKey();
   bool _reminderSnoozed = false, _snoozing = false;
   TrainingDay? _day;
@@ -387,7 +400,8 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final day = _day;
     final locale = Localizations.localeOf(context).toString();
-    return FitnessTheme(
+    checkTour();
+    return tourScope(FitnessTheme(
         child: Scaffold(
       backgroundColor: DSColors.bg,
       body: SafeArea(
@@ -412,9 +426,11 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
                         : LiquidSilverBottomBar.scrollBottomInset(context)),
                 children: [
                   if (!widget.editOnly) ...[
-                    _exploreButton(),
+                    MochiTourTarget(
+                        id: MochiTourIds.trainLibrary, child: _exploreButton()),
                     const SizedBox(height: 14),
-                    _week(locale),
+                    MochiTourTarget(
+                        id: MochiTourIds.trainWeek, child: _week(locale)),
                     const SizedBox(height: 18)
                   ],
                   if (widget.notificationId != null &&
@@ -452,7 +468,9 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
                         child: Center(child: CupertinoActivityIndicator()))
                   else if (day != null) ...[
                     if (!widget.editOnly)
-                      _sessionCard(day)
+                      MochiTourTarget(
+                          id: MochiTourIds.trainSession,
+                          child: _sessionCard(day))
                     else
                       _editorSummary(day),
                     const SizedBox(height: 22),
@@ -504,50 +522,59 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
                                     style: TextButton.styleFrom(
                                         foregroundColor: trainingSilver,
                                         minimumSize: const Size(0, 36)),
-                                    child: Text(copy('Or add exercise manually'),
+                                    child: Text(
+                                        copy('Or add exercise manually'),
                                         style: const TextStyle(fontSize: 12))),
                               ],
                             ],
                           ]))
                     else
-                      TrainingSurface(
-                          padding: EdgeInsets.zero,
-                          child: Column(children: [
-                            for (var index = 0;
-                                index < day.items.length;
-                                index++) ...[
-                              _exercise(day.items[index], day),
-                              if (index < day.items.length - 1)
-                                const Padding(
-                                    padding: EdgeInsetsDirectional.only(
-                                        start: 78, end: 14),
-                                    child: Divider(
-                                        height: 1,
-                                        thickness: .5,
-                                        color: DSColors.border)),
-                            ],
-                          ])),
+                      MochiTourTarget(
+                          id: MochiTourIds.trainExercises,
+                          child: TrainingSurface(
+                              padding: EdgeInsets.zero,
+                              child: Column(children: [
+                                for (var index = 0;
+                                    index < day.items.length;
+                                    index++) ...[
+                                  _exercise(day.items[index], day),
+                                  if (index < day.items.length - 1)
+                                    const Padding(
+                                        padding: EdgeInsetsDirectional.only(
+                                            start: 78, end: 14),
+                                        child: Divider(
+                                            height: 1,
+                                            thickness: .5,
+                                            color: DSColors.border)),
+                                ],
+                              ]))),
                     if (!widget.editOnly) ...[
                       const SizedBox(height: 22),
-                      WeeklyPlanCard(
-                          key: const ValueKey('train-weekly-plan'),
-                          compact: true,
-                          isActive: widget.isActive,
-                          onReturn: _load),
+                      MochiTourTarget(
+                          id: MochiTourIds.trainWeeklyPlan,
+                          child: WeeklyPlanCard(
+                              key: const ValueKey('train-weekly-plan'),
+                              compact: true,
+                              isActive: widget.isActive,
+                              onReturn: _load)),
                       const SizedBox(height: 10),
-                      TrainingSurface(
-                          key: const ValueKey('train-my-workouts'),
-                          padding: EdgeInsets.zero,
-                          onTap: _busy || _opening ? null : _myWorkouts,
-                          child: _resource(
-                              'My workouts',
-                              day.routines.isEmpty
-                                  ? copy('Create your first workout')
-                                  : copy(
-                                      day.routines.length == 1
-                                          ? '{count} saved workout'
-                                          : '{count} saved workouts',
-                                      values: {'count': day.routines.length}))),
+                      MochiTourTarget(
+                          id: MochiTourIds.trainMyWorkouts,
+                          child: TrainingSurface(
+                              key: const ValueKey('train-my-workouts'),
+                              padding: EdgeInsets.zero,
+                              onTap: _busy || _opening ? null : _myWorkouts,
+                              child: _resource(
+                                  'My workouts',
+                                  day.routines.isEmpty
+                                      ? copy('Create your first workout')
+                                      : copy(
+                                          day.routines.length == 1
+                                              ? '{count} saved workout'
+                                              : '{count} saved workouts',
+                                          values: {
+                                              'count': day.routines.length
+                                            })))),
                       const SizedBox(height: 10),
                     ],
                   ],
@@ -555,7 +582,7 @@ class _TrainViewState extends State<TrainView> with WidgetsBindingObserver {
               )),
             )),
           ])),
-    ));
+    )));
   }
 
   Widget _editorSummary(TrainingDay day) {

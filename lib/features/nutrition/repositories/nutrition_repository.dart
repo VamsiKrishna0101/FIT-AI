@@ -248,6 +248,7 @@ class NutritionRepository {
     final query = <String, dynamic>{
       'page': page,
       'pageSize': 24,
+      if(source=='LIBRARY') 'grouped':'true',
       'search': search.trim(),
       'focus': focus,
       'sort': sort,
@@ -255,7 +256,7 @@ class NutritionRepository {
       if (category != null) 'category': category,
     };
     final data = await UserDataCache.shared.load(
-        source == 'LIBRARY' ? 'generic_food_pages_v3' : 'custom_food_pages',
+        source == 'LIBRARY' ? 'generic_food_pages_v4' : 'custom_food_pages',
         query.toString(), () async {
       final response = await ApiClient.shared.get<Map<String, dynamic>>(
           '/api/nutrition/catalog',

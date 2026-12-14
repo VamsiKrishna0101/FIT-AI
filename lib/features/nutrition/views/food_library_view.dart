@@ -129,7 +129,10 @@ class _FoodLibraryViewState extends State<FoodLibraryView> {
       var pages = result.totalPages;
 
       final queryText = _search.text.trim();
-      if (queryText.isNotEmpty && displayedFoods.isNotEmpty && widget.initialFoods == null) {
+      if (queryText.isNotEmpty &&
+          displayedFoods.isNotEmpty &&
+          widget.initialFoods == null &&
+          displayedFoods.every((f) => f.familyName == null)) {
         final clientRanked = FoodSearchHelper.filterAndRank(
           foods: displayedFoods,
           query: queryText,
@@ -170,6 +173,39 @@ class _FoodLibraryViewState extends State<FoodLibraryView> {
   Future<void> _portion([NutritionFoodItemModel? food]) async {
     if (_opening) return;
     setState(() => _opening = true);
+    if (food != null && food.variants.isNotEmpty) {
+      final family = food;
+      FocusScope.of(context).unfocus();
+      food = await showModalBottomSheet<NutritionFoodItemModel>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          backgroundColor: FitnessTheme.canvas,
+          showDragHandle: true,
+          builder: (sheet) => SafeArea(
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(sheet).height * .75),
+                  child: ListView(shrinkWrap: true, children: [
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                        child: Text(family.familyName ?? family.name,
+                            style: const TextStyle(
+                                fontSize: 24,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600))),
+                    for (final variant in family.variants)
+                      FoodLibraryCard(
+                          food: variant,
+                          onTap: () => Navigator.pop(sheet, variant)),
+                    const SizedBox(height: 16),
+                  ]))));
+      if (!mounted) return;
+      if (food == null) {
+        setState(() => _opening = false);
+        return;
+      }
+    }
     if (widget.onFoodSelected != null) {
       if (food != null) {
         widget.onFoodSelected!(food);

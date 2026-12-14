@@ -40,6 +40,29 @@ Future<bool> ensureAiSharingConsent(BuildContext context,
   return true;
 }
 
+/// A declined sharing prompt must never authorize model access. The server
+/// independently checks consent and uses the built-in planner without it.
+Future<bool> continueWithPlanner(BuildContext context) async {
+  if (await ensureAiSharingConsent(context)) return true;
+  if (!context.mounted) return false;
+  return await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                title: const FitnessText('Plan without AI?'),
+                content: const FitnessText(
+                    'Setcraft can build your workout and meal suggestions without sharing your data with an AI provider.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const FitnessText('Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const FitnessText('Continue without AI')),
+                ],
+              )) ??
+      false;
+}
+
 Future<bool> showAiSharingNotice(BuildContext context,
     {String? provider, String? privacyPolicyUrl}) async {
   final recipient = provider == null

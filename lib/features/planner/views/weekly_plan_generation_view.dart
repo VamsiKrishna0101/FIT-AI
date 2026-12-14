@@ -23,7 +23,7 @@ class WeeklyPlanGenerationView extends StatefulWidget {
     required this.repository,
     required this.initialRun,
     required this.weekStart,
-    this.requestAiConsent = ensureAiSharingConsent,
+    this.requestAiConsent = continueWithPlanner,
   });
 
   @override

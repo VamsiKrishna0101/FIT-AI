@@ -24,6 +24,7 @@ import '../models/progress_models.dart';
 import '../repositories/progress_repository.dart';
 import 'progress_detail_view.dart';
 import 'progress_exercises_view.dart';
+import '../../tour/mochi_tour.dart';
 
 class ProgressOverviewView extends StatefulWidget {
   final bool isActive;
@@ -46,7 +47,15 @@ class ProgressOverviewView extends StatefulWidget {
   State<ProgressOverviewView> createState() => _ProgressOverviewViewState();
 }
 
-class _ProgressOverviewViewState extends State<ProgressOverviewView> {
+class _ProgressOverviewViewState extends State<ProgressOverviewView>
+    with MochiTourHost<ProgressOverviewView> {
+  @override
+  MochiTourTab get tourTab => MochiTourTab.progress;
+
+  @override
+  bool get tourReady =>
+      !widget.standalone && widget.isActive && !_loading && _data != null;
+
   ProgressOverview? _data;
   ProgressRepository get _repo =>
       widget.repository ?? ProgressRepository.shared;
@@ -320,10 +329,13 @@ class _ProgressOverviewViewState extends State<ProgressOverviewView> {
           action: 'Training details',
           stacked: _stacked,
           onTap: () => _open('Training', '', 'training', initial: data.json)),
-      ProgressAttendanceCard(
-          data: data,
-          days: days,
-          onOpen: () => _open('Training', '', 'training', initial: data.json)),
+      MochiTourTarget(
+          id: MochiTourIds.progressActivity,
+          child: ProgressAttendanceCard(
+              data: data,
+              days: days,
+              onOpen: () =>
+                  _open('Training', '', 'training', initial: data.json))),
       if ((progressNumber(data.summary['sets']) ?? 0) == 0)
         Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -343,27 +355,33 @@ class _ProgressOverviewViewState extends State<ProgressOverviewView> {
           stacked: _stacked,
           onTap: () =>
               _open('Muscle distribution', '', 'muscles', initial: data.json)),
-      ProgressMuscleChartCard(
-          muscles: data.muscles,
-          onMuscle: (row) => _open(progressMuscleLabel(context, row),
-              '/muscles/${row['id']}', 'muscle')),
+      MochiTourTarget(
+          id: MochiTourIds.progressMuscles,
+          child: ProgressMuscleChartCard(
+              muscles: data.muscles,
+              onMuscle: (row) => _open(progressMuscleLabel(context, row),
+                  '/muscles/${row['id']}', 'muscle'))),
       ProgressHeading('Recent exercises',
           topPadding: 12,
           action: 'View all',
           onTap: _exercises,
           stacked: _stacked),
-      ProgressExerciseChartShelf(
-          exercises: data.exercises, pins: _pins, onOpen: _exercise),
+      MochiTourTarget(
+          id: MochiTourIds.progressExercises,
+          child: ProgressExerciseChartShelf(
+              exercises: data.exercises, pins: _pins, onOpen: _exercise)),
       ProgressHeading('Body changes',
           topPadding: 12,
           action: 'View all',
           stacked: _stacked,
           onTap: () =>
               _open('Body changes', '/body', 'body', initial: data.body)),
-      ProgressBodyChartCard(
-          body: data.body,
-          onOpen: () =>
-              _open('Body changes', '/body', 'body', initial: data.body)),
+      MochiTourTarget(
+          id: MochiTourIds.progressBody,
+          child: ProgressBodyChartCard(
+              body: data.body,
+              onOpen: () =>
+                  _open('Body changes', '/body', 'body', initial: data.body))),
       ProgressHeading('Nutrition',
           topPadding: 12,
           action: 'View all',
@@ -381,96 +399,103 @@ class _ProgressOverviewViewState extends State<ProgressOverviewView> {
   }
 
   @override
-  Widget build(BuildContext context) => FitnessTheme(
-      child: Scaffold(
-          appBar: widget.standalone
-              ? AppBar(
-                  backgroundColor: DSColors.bg,
-                  foregroundColor: DSColors.textPrimary,
-                  surfaceTintColor: Colors.transparent,
-                  title: Text(fitnessText(context, 'Weekly summary')))
-              : null,
-          backgroundColor: DSColors.bg,
-          body: SafeArea(
-              bottom: false,
-              child: Column(children: [
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-                    child: Row(children: [
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(fitnessText(context, 'Progress'),
-                                key: const ValueKey('progress-title'),
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: -.4)),
-                            const SizedBox(height: 5),
-                            Text(_label,
-                                key: const ValueKey('progress-range-label'),
-                                style: const TextStyle(
-                                    color: progressMuted,
-                                    fontSize: 11,
-                                    height: 1.4)),
-                          ])),
-                      const SizedBox(width: 12),
-                      AppDateFilterButton(
-                          key: const ValueKey('progress-calendar-button'),
-                          onPressed: _calendar),
-                    ])),
-                SizedBox(
-                    height: 2,
-                    child: _loading && _data != null
-                        ? const LinearProgressIndicator(
-                            minHeight: 2,
-                            color: progressSilver,
-                            backgroundColor: Colors.transparent)
-                        : null),
-                Expanded(
-                    child: RefreshIndicator(
-                        color: progressSilver,
-                        onRefresh: () => _load(refresh: true),
-                        child: CustomScrollView(
-                            key: const PageStorageKey('progress-scroll'),
-                            physics: const AlwaysScrollableScrollPhysics(
-                                parent: BouncingScrollPhysics()),
-                            slivers: [
-                              SliverPadding(
-                                  padding: EdgeInsets.fromLTRB(
-                                      18,
-                                      0,
-                                      18,
-                                      LiquidSilverBottomBar.scrollBottomInset(
-                                          context)),
-                                  sliver: SliverList.list(children: [
-                                    if (!widget.standalone)
-                                      ProgressPhotoShelf(
-                                          isActive: widget.isActive,
-                                          refreshVersion: _photoRefresh),
-                                    if (_failed)
-                                      Row(children: [
-                                        Expanded(
-                                            child: Text(
-                                                fitnessText(context,
-                                                    'Could not refresh. Pull down to retry.'),
-                                                style: const TextStyle(
-                                                    color: progressMuted,
-                                                    fontSize: 12))),
-                                        TextButton(
-                                            onPressed: () =>
-                                                _load(refresh: true),
-                                            child: Text(
-                                                fitnessText(context, 'Retry'))),
-                                      ]),
-                                    if (_data == null && _loading)
-                                      const ProgressSkeleton(
-                                          heights: [190, 220, 265, 240])
-                                    else if (_data != null)
-                                      ..._content(_data!),
-                                  ]))
-                            ]))),
-              ]))));
+  Widget build(BuildContext context) {
+    checkTour();
+    return tourScope(FitnessTheme(
+        child: Scaffold(
+            appBar: widget.standalone
+                ? AppBar(
+                    backgroundColor: DSColors.bg,
+                    foregroundColor: DSColors.textPrimary,
+                    surfaceTintColor: Colors.transparent,
+                    title: Text(fitnessText(context, 'Weekly summary')))
+                : null,
+            backgroundColor: DSColors.bg,
+            body: SafeArea(
+                bottom: false,
+                child: Column(children: [
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                      child: Row(children: [
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(fitnessText(context, 'Progress'),
+                                  key: const ValueKey('progress-title'),
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: -.4)),
+                              const SizedBox(height: 5),
+                              Text(_label,
+                                  key: const ValueKey('progress-range-label'),
+                                  style: const TextStyle(
+                                      color: progressMuted,
+                                      fontSize: 11,
+                                      height: 1.4)),
+                            ])),
+                        const SizedBox(width: 12),
+                        MochiTourTarget(
+                            id: MochiTourIds.progressRange,
+                            child: AppDateFilterButton(
+                                key: const ValueKey('progress-calendar-button'),
+                                onPressed: _calendar)),
+                      ])),
+                  SizedBox(
+                      height: 2,
+                      child: _loading && _data != null
+                          ? const LinearProgressIndicator(
+                              minHeight: 2,
+                              color: progressSilver,
+                              backgroundColor: Colors.transparent)
+                          : null),
+                  Expanded(
+                      child: RefreshIndicator(
+                          color: progressSilver,
+                          onRefresh: () => _load(refresh: true),
+                          child: CustomScrollView(
+                              key: const PageStorageKey('progress-scroll'),
+                              physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics()),
+                              slivers: [
+                                SliverPadding(
+                                    padding: EdgeInsets.fromLTRB(
+                                        18,
+                                        0,
+                                        18,
+                                        LiquidSilverBottomBar.scrollBottomInset(
+                                            context)),
+                                    sliver: SliverList.list(children: [
+                                      if (!widget.standalone)
+                                        MochiTourTarget(
+                                            id: MochiTourIds.progressPhotos,
+                                            child: ProgressPhotoShelf(
+                                                isActive: widget.isActive,
+                                                refreshVersion: _photoRefresh)),
+                                      if (_failed)
+                                        Row(children: [
+                                          Expanded(
+                                              child: Text(
+                                                  fitnessText(context,
+                                                      'Could not refresh. Pull down to retry.'),
+                                                  style: const TextStyle(
+                                                      color: progressMuted,
+                                                      fontSize: 12))),
+                                          TextButton(
+                                              onPressed: () =>
+                                                  _load(refresh: true),
+                                              child: Text(fitnessText(
+                                                  context, 'Retry'))),
+                                        ]),
+                                      if (_data == null && _loading)
+                                        const ProgressSkeleton(
+                                            heights: [190, 220, 265, 240])
+                                      else if (_data != null)
+                                        ..._content(_data!),
+                                    ]))
+                              ]))),
+                ])))));
+  }
 }

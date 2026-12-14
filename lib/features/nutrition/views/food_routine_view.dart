@@ -9,8 +9,6 @@ import '../models/nutrition_diet_models.dart';
 import '../repositories/food_planning_repository.dart';
 import 'meal_portion_view.dart';
 import 'saved_meal_editor_view.dart';
-import '../../profile/views/ai_sharing_consent.dart';
-import '../../profile/repositories/settings_account_repository.dart';
 
 const foodSlots = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'];
 const foodDays = [
@@ -37,7 +35,7 @@ class FoodRoutineView extends StatefulWidget {
 class _FoodRoutineViewState extends State<FoodRoutineView> {
   List<NutritionFoodItemModel> _meals = [];
   List<Map<String, dynamic>> _routines = [];
-  Map<String, dynamic> _settings = {'mode': 'ROUTINE', 'mealSlots': foodSlots};
+  Map<String, dynamic> _settings = {'mode': 'AI', 'mealSlots': foodSlots};
   bool _loading = true, _busy = false;
   String? _error, _notice;
   @override
@@ -192,12 +190,6 @@ class _FoodRoutineViewState extends State<FoodRoutineView> {
 
   Future<void> _suggest() async {
     if (_busy) return;
-    try {
-      if (!await ensureAiSharingConsent(context)) return;
-    } catch (error) {
-      if (mounted) setState(() => _error = accountSettingsError(error));
-      return;
-    }
     if (!mounted) return;
     setState(() {
       _busy = true;
@@ -224,11 +216,11 @@ class _FoodRoutineViewState extends State<FoodRoutineView> {
         body: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.all(20), children: [
-              const FitnessText('Make eating easier',
+              const FitnessText('Meals & routine',
                   style: TextStyle(fontSize: 27, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               const FitnessText(
-                  'Save meals you enjoy. Repeat them on your days, then confirm what you actually ate.',
+                  'Meal suggestions work with or without AI sharing. Saved routines stay in place.',
                   style: TextStyle(color: FitnessTheme.muted, height: 1.5)),
               const SizedBox(height: 20),
               FitnessCard(
@@ -241,15 +233,17 @@ class _FoodRoutineViewState extends State<FoodRoutineView> {
                         style: const TextStyle(
                             fontSize: 17, fontWeight: FontWeight.w600)),
                     TextButton(
-                        onPressed: _busy || AppDataMode.shared.preview
-                            ? null
-                            : _support,
+                        onPressed:
+                            _busy || _loading || AppDataMode.shared.preview
+                                ? null
+                                : _support,
                         child: const FitnessText('Change food support')),
                     if (_settings['mode'] == 'AI')
                       OutlinedButton(
-                          onPressed: _busy || AppDataMode.shared.preview
-                              ? null
-                              : _suggest,
+                          onPressed:
+                              _busy || _loading || AppDataMode.shared.preview
+                                  ? null
+                                  : _suggest,
                           child: FitnessText(_busy
                               ? 'Preparing suggestions…'
                               : 'Refresh this week’s food')),

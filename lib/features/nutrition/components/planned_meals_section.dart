@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../../../core/cache/app_data_mode.dart';
 import '../../../core/cache/cache_scope.dart';
@@ -11,6 +12,47 @@ import '../repositories/food_planning_repository.dart';
 import '../views/meal_portion_view.dart' show mealSlotLabel;
 import '../views/food_routine_view.dart';
 import 'meal_food_picker.dart';
+
+class _PlannedFood extends StatelessWidget {
+  final Map entry;
+  final NumberFormat number;
+  const _PlannedFood({required this.entry, required this.number});
+  @override
+  Widget build(BuildContext context) {
+    final name = entry['name'] as String;
+    final detail = foodDisplayName(entry['nutritionId'] as String? ?? '', name);
+    final title =
+        detail == name ? entry['familyName'] as String? ?? name : detail;
+    final url = entry['thumbnailUrl'] as String?;
+    final amount = number
+        .format((entry['servingSize'] as num) * (entry['servings'] as num));
+    return Row(children: [
+      if (url != null) ...[
+        ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: CachedNetworkImage(
+                imageUrl: url,
+                width: 42,
+                height: 42,
+                memCacheWidth: 126,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) =>
+                    const Icon(Icons.restaurant_rounded, size: 18))),
+        const SizedBox(width: 10),
+      ],
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            '$title · $amount ${fitnessText(context, entry['servingUnit'] as String)}',
+            style: const TextStyle(fontSize: 13)),
+        if (title != detail)
+          Text(detail,
+              style: const TextStyle(color: FitnessTheme.muted, fontSize: 11)),
+      ]))
+    ]);
+  }
+}
 
 class PlannedMealsSection extends StatefulWidget {
   final DateTime date;
@@ -152,14 +194,15 @@ class _PlannedMealsSectionState extends State<PlannedMealsSection> {
                       ? 'Manual food tracking'
                       : 'Choose your meals',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500)),
               const SizedBox(height: 8),
               FitnessText(
                   (_day?['settings'] as Map?)?['mode'] == 'TRACK'
                       ? (widget.showIntakeHint
                           ? 'Use the daily targets above as you log your meals.'
                           : 'Log meals as you go.')
-                      : 'Choose AI suggestions for a meal plan, or add the meals you repeat.',
+                      : 'Refresh this week’s food in Meals & routine, or add meals you repeat.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       color: FitnessTheme.muted, fontSize: 12, height: 1.5)),
@@ -214,10 +257,7 @@ class _PlannedMealsSectionState extends State<PlannedMealsSection> {
                       in (meal['entries'] as List).whereType<Map>())
                     Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                            '${foodDisplayName(entry['nutritionId'] as String? ?? '', entry['name'] as String)} · ${number.format((entry['servingSize'] as num) * (entry['servings'] as num))} ${fitnessText(context, entry['servingUnit'] as String)}',
-                            style: const TextStyle(
-                                color: FitnessTheme.muted, fontSize: 12))),
+                        child: _PlannedFood(entry: entry, number: number)),
                   const SizedBox(height: 12),
                   Text(
                       '${number.format((meal['entries'] as List).fold(0.0, (n, e) => n + ((e as Map)['calories'] as num).toDouble()).round())} kcal · ${number.format((meal['entries'] as List).fold(0.0, (n, e) => n + ((e as Map)['protein'] as num).toDouble()))} g ${fitnessText(context, 'Protein')}',

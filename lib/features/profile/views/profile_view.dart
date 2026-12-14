@@ -24,6 +24,7 @@ import '../../subscription/subscription_service.dart';
 import '../../subscription/subscription_view.dart';
 import '../../../core/watch/views/apple_watch_settings_view.dart';
 import '../../../core/watch/watch_sync_service.dart';
+import '../../tour/mochi_tour.dart';
 
 class ProfileView extends StatefulWidget {
   final SettingsRepository? repository;
@@ -113,6 +114,12 @@ class _ProfileViewState extends State<ProfileView> {
               textAlign: TextAlign.end,
               style: const TextStyle(fontSize: 12, color: FitnessTheme.muted))),
     );
+  }
+
+  /// Back to the tabs, where Mochi starts the tour again.
+  Future<void> _replayTour() async {
+    await MochiTourStore.reset();
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _signOut() async {
@@ -295,6 +302,12 @@ class _ProfileViewState extends State<ProfileView> {
               SettingsRow(
                 title: 'Help & Support',
                 onTap: () => _open(const SettingsAboutView()),
+              ),
+              SettingsRow(
+                key: const ValueKey('profile-replay-tour'),
+                title: "Replay Mochi's tour",
+                subtitle: 'Mochi will show you around each tab again',
+                onTap: _replayTour,
               ),
             ],
           ),

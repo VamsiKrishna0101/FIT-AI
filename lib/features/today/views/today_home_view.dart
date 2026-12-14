@@ -30,6 +30,7 @@ import '../../../core/health/health_models.dart';
 import '../../wellness/models/sleep_edit_window.dart';
 import '../../wellness/models/check_in_state.dart';
 import '../../../core/localization/fitness_text.dart';
+import '../../tour/mochi_tour.dart';
 
 class TodayHomeView extends StatefulWidget {
   final ValueChanged<int> onSelectTab;
@@ -50,7 +51,18 @@ class TodayHomeView extends StatefulWidget {
 }
 
 class _TodayHomeViewState extends State<TodayHomeView>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, MochiTourHost<TodayHomeView> {
+  @override
+  MochiTourTab get tourTab => MochiTourTab.today;
+
+  @override
+  bool get tourReady =>
+      widget.isActive &&
+      !_loading &&
+      !_loadFailed &&
+      _homeData != null &&
+      DateUtils.isSameDay(_selectedDate, _now);
+
   HomeData? _homeData;
   final _recovery = ValueNotifier<List<RecoveryPoint>>(const []);
   StreamSubscription<HomeData>? _subscription;
@@ -373,51 +385,53 @@ class _TodayHomeViewState extends State<TodayHomeView>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: DSColors.dashboardBg,
-        body: SafeArea(
-          bottom: false,
-          child: TodayDashboard(
-            now: _now,
-            selectedDate: _selectedDate,
-            onDateSelected: _selectDate,
-            weekDays: _weekDays,
-            data: _homeData,
-            recoveryUpdates: _recovery,
-            loading: _loading,
-            loadFailed: _loadFailed,
-            refreshFailed: _refreshFailed,
-            onRefresh: () => _loadHome(refresh: true),
-            onProfile: widget.onOpenProfile,
-            onSaveWorkout: _saveWorkout,
-            savingWorkout: _savingWorkout,
-            workoutSaved:
-                _savedWorkouts.containsKey(CacheScope.todayKey(_selectedDate)),
-            onSession: () => _open(TrainView(
-                standalone: true,
-                initialDate: CacheScope.todayKey(_selectedDate))),
-            hasPlan: _planStatus != PlanStatus.none,
-            planGenerating: _planStatus == PlanStatus.generating,
-            onGeneratePlan: _openGeneratePlan,
-            onTrain: () => DateUtils.isSameDay(_selectedDate, _now)
-                ? widget.onSelectTab(1)
-                : _open(TrainView(
-                    standalone: true,
-                    initialDate: CacheScope.todayKey(_selectedDate))),
-            onNutrition: () => _open(NutritionView(date: _selectedDate)),
-            onWater: () => _open(HydrationView(
-                date: _selectedDate,
-                initialConsumedMl: _homeData?.nutrition.water.consumed,
-                initialTargetMl: _homeData?.nutrition.water.target)),
-            onAddMeal: DateUtils.isSameDay(_selectedDate, _now)
-                ? () => _open(FoodLibraryView(onMealAdded: () {
-                      if (mounted) unawaited(_loadHome(refresh: true));
-                    }))
-                : null,
-            onSleep:
-                canEditSleepDate(_selectedDate, _now) ? _openCheckIn : null,
-            onUpdateStats: _openStats,
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    checkTour();
+    return Scaffold(
+      backgroundColor: DSColors.dashboardBg,
+      body: SafeArea(
+        bottom: false,
+        child: tourScope(TodayDashboard(
+          now: _now,
+          selectedDate: _selectedDate,
+          onDateSelected: _selectDate,
+          weekDays: _weekDays,
+          data: _homeData,
+          recoveryUpdates: _recovery,
+          loading: _loading,
+          loadFailed: _loadFailed,
+          refreshFailed: _refreshFailed,
+          onRefresh: () => _loadHome(refresh: true),
+          onProfile: widget.onOpenProfile,
+          onSaveWorkout: _saveWorkout,
+          savingWorkout: _savingWorkout,
+          workoutSaved:
+              _savedWorkouts.containsKey(CacheScope.todayKey(_selectedDate)),
+          onSession: () => _open(TrainView(
+              standalone: true,
+              initialDate: CacheScope.todayKey(_selectedDate))),
+          hasPlan: _planStatus != PlanStatus.none,
+          planGenerating: _planStatus == PlanStatus.generating,
+          onGeneratePlan: _openGeneratePlan,
+          onTrain: () => DateUtils.isSameDay(_selectedDate, _now)
+              ? widget.onSelectTab(1)
+              : _open(TrainView(
+                  standalone: true,
+                  initialDate: CacheScope.todayKey(_selectedDate))),
+          onNutrition: () => _open(NutritionView(date: _selectedDate)),
+          onWater: () => _open(HydrationView(
+              date: _selectedDate,
+              initialConsumedMl: _homeData?.nutrition.water.consumed,
+              initialTargetMl: _homeData?.nutrition.water.target)),
+          onAddMeal: DateUtils.isSameDay(_selectedDate, _now)
+              ? () => _open(FoodLibraryView(onMealAdded: () {
+                    if (mounted) unawaited(_loadHome(refresh: true));
+                  }))
+              : null,
+          onSleep: canEditSleepDate(_selectedDate, _now) ? _openCheckIn : null,
+          onUpdateStats: _openStats,
+        )),
+      ),
+    );
+  }
 }

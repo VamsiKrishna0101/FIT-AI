@@ -28,6 +28,7 @@ import '../../today/repositories/today_repository.dart';
 import '../../subscription/subscription_view.dart';
 import '../../subscription/subscription_service.dart';
 import '../../rating/services/rate_app_service.dart';
+import '../../tour/mochi_tour.dart';
 
 class MainDashboardScaffold extends StatefulWidget {
   final int initialIndex;
@@ -46,6 +47,9 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
   bool _checkingDashboardOpen = false;
   StreamSubscription<Map<String, String>>? _notifications;
 
+  /// Mochi's full tour points at the tab buttons and switches tabs.
+  final _navTour = MochiTourController(null);
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +59,9 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
     unawaited(_resumePhoneSleep());
     _currentIndex = widget.initialIndex.clamp(0, 3);
     _visitedTabs.add(_currentIndex);
+    MochiTourHub.shell = _navTour;
+    MochiTourHub.selectTab = _onTabSelected;
+    MochiTourHub.currentTab = () => _currentIndex;
     AppDataMode.shared.addListener(_datasetChanged);
     SubscriptionService.shared.addListener(_datasetChanged);
     unawaited(_initializeMode());
@@ -65,6 +72,11 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
 
   @override
   void dispose() {
+    if (identical(MochiTourHub.shell, _navTour)) {
+      MochiTourHub.shell = null;
+      MochiTourHub.selectTab = null;
+      MochiTourHub.currentTab = null;
+    }
     _notifications?.cancel();
     AppDataMode.shared.removeListener(_datasetChanged);
     SubscriptionService.shared.removeListener(_datasetChanged);
@@ -238,15 +250,21 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
                   enabled: _currentIndex == entry.key, child: entry.value))
               .toList(),
         ),
-        bottomNavigationBar: LiquidSilverBottomBar(
-          selectedIndex: _currentIndex,
-          onTabSelected: _onTabSelected,
-          labels: [
-            copy.text('today'),
-            copy.text('train'),
-            copy.text('body'),
-            copy.text('progress'),
-          ],
+        bottomNavigationBar: MochiTourScope(
+          controller: _navTour,
+          child: LiquidSilverBottomBar(
+            selectedIndex: _currentIndex,
+            onTabSelected: _onTabSelected,
+            labels: [
+              copy.text('today'),
+              copy.text('train'),
+              copy.text('body'),
+              copy.text('progress'),
+            ],
+            wrapTab: (index, button) => MochiTourTarget(
+                id: MochiTourIds.nav(MochiTourTab.values[index]),
+                child: button),
+          ),
         ),
       ),
     );

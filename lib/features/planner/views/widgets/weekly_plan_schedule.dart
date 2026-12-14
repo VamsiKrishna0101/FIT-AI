@@ -1,4 +1,5 @@
 import 'weekly_nutrition_card.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../train/components/workout_warmup.dart';
 import '../../../train/components/planned_exercise_row.dart';
 import '../../../train/models/workout_exercise_models.dart';
@@ -693,10 +694,27 @@ class _WeeklyPlanScheduleState extends State<WeeklyPlanSchedule> {
                 for (final food in (meal['foods'] as List).whereType<Map>())
                   Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: FitnessText(
-                          '${foodDisplayName('${food['foodId']}', '${food['name']}')} · ${food['servings'] != null ? '${food['servings']} × ${food['servingLabel'] ?? 'portion'}' : '${food['grams']} g'}',
-                          style: const TextStyle(
-                              fontSize: 13, color: FitnessTheme.silver))),
+                      child: Row(children: [
+                        if (food['thumbnailUrl'] is String) ...[
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: CachedNetworkImage(
+                                  imageUrl: food['thumbnailUrl'] as String,
+                                  width: 42,
+                                  height: 42,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 126,
+                                  errorWidget: (_, __, ___) => const Icon(
+                                      Icons.restaurant_rounded,
+                                      size: 18))),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                            child: Text(
+                                '${foodDisplayName('${food['foodId']}', '${food['name']}')} · ${food['servings'] != null ? '${food['servings']} × ${food['servingLabel'] ?? 'portion'}' : '${food['grams']} g'}',
+                                style: const TextStyle(
+                                    fontSize: 13, color: FitnessTheme.silver))),
+                      ])),
               ])),
         ),
     ]);

@@ -60,6 +60,40 @@ void main() {
           .load();
     }
   });
+  testWidgets('One Chicken card opens the exact preparation before logging',
+      (tester) async {
+    phone(tester);
+    final chicken = NutritionFoodItemModel.fromJson({
+      'id': 'roast',
+      'name': 'Chicken breast — roasted',
+      'familyName': 'Chicken',
+      'variants': [
+        {
+          'id': 'roast',
+          'name': 'Chicken breast — roasted',
+          'caloriesPerServing': 165
+        },
+        {
+          'id': 'stew',
+          'name': 'Chicken breast — stewed',
+          'caloriesPerServing': 151
+        }
+      ]
+    });
+    await tester.pumpWidget(
+        app(FoodLibraryView(initialFoods: [chicken], onMealAdded: () {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken'), findsOneWidget);
+    expect(find.text('Chicken breast — stewed'), findsNothing);
+    await tester.tap(find.text('Chicken'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chicken breast — stewed'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<MealPortionView>(find.byType(MealPortionView)).food!.id,
+        'stew');
+  });
+
   testWidgets('Library paginates and category filters reset to page one',
       (tester) async {
     phone(tester);

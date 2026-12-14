@@ -205,7 +205,7 @@ class FoodSearchHelper {
 
     final normQuery = normalizeForCatalogQuery(query);
     final terms = query.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-    final normTerms = normQuery.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+
 
     final name = food.name.toLowerCase();
     final brand = (food.brand ?? '').toLowerCase();
@@ -231,7 +231,6 @@ class FoodSearchHelper {
     }
 
     // Term matches
-    final allTerms = {...terms, ...normTerms};
     int matchedCount = 0;
     for (final t in terms) {
       if (matchWord(combined, t)) {
@@ -248,7 +247,9 @@ class FoodSearchHelper {
     if (query.contains('boiled') && name.contains('boiled')) score += 1000;
     if (query.contains('scrambled') && name.contains('scrambled')) score += 1000;
     if ((query.contains('fried') || query.contains('sunny')) &&
-        name.contains('fried')) score += 1000;
+        name.contains('fried')) {
+      score += 1000;
+    }
     if (query.contains('poached') && name.contains('poached')) score += 1000;
     if (query.contains('white') && name.contains('white')) score += 1000;
 

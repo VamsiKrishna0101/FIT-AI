@@ -27,6 +27,7 @@ import '../../onboarding/components/coach_speech.dart';
 import 'update_stats_card.dart';
 import '../../nutrition/components/nutrition_summary_card.dart';
 import '../../nutrition/components/water_intake_card.dart';
+import '../../tour/mochi_tour.dart';
 
 const _surface = DSColors.bgCard;
 const _muted = DSColors.muted;
@@ -278,12 +279,14 @@ class TodayDashboard extends StatelessWidget {
                         onSelected: onDateSelected),
                   ]),
                   const SizedBox(height: 12),
-                  _WeekCard(
-                      days: rhythmDays,
-                      today: date,
-                      locale: locale,
-                      copy: copy,
-                      onDateSelected: onDateSelected),
+                  MochiTourTarget(
+                      id: MochiTourIds.todayWeek,
+                      child: _WeekCard(
+                          days: rhythmDays,
+                          today: date,
+                          locale: locale,
+                          copy: copy,
+                          onDateSelected: onDateSelected)),
                   const SizedBox(height: 24),
                 ],
                 // One live dashboard prevents the outgoing day's nutrition
@@ -324,17 +327,19 @@ class TodayDashboard extends StatelessWidget {
                             title: copy.text('recovery'),
                             onTap: openReadiness),
                         const SizedBox(height: 12),
-                        _TodaySurface(
-                            key: const ValueKey('today-readiness-card'),
-                            hero: true,
-                            onTap: openReadiness,
-                            child: ReadinessSummary(
-                                readiness: r,
-                                sleepLog: data?.sleepLog,
-                                health: health,
-                                now: actualToday,
-                                date: date,
-                                readOnly: previousWeek)),
+                        MochiTourTarget(
+                            id: MochiTourIds.todayRecovery,
+                            child: _TodaySurface(
+                                key: const ValueKey('today-readiness-card'),
+                                hero: true,
+                                onTap: openReadiness,
+                                child: ReadinessSummary(
+                                    readiness: r,
+                                    sleepLog: data?.sleepLog,
+                                    health: health,
+                                    now: actualToday,
+                                    date: date,
+                                    readOnly: previousWeek))),
                         const SizedBox(height: 24),
                         _Section(
                             title: historical
@@ -342,20 +347,22 @@ class TodayDashboard extends StatelessWidget {
                                 : copy.text('todaySessionHeading'),
                             onTap: onSession),
                         const SizedBox(height: 12),
-                        _SessionCard(
-                            key: const ValueKey('today-session-card'),
-                            workout: data?.todayWorkout,
-                            hasPlan: hasPlan,
-                            planGenerating: planGenerating,
-                            onGeneratePlan: onGeneratePlan,
-                            past: DateUtils.dateOnly(date).isBefore(
-                                DateUtils.dateOnly(now ?? DateTime.now())),
-                            onSaveWorkout: onSaveWorkout,
-                            saving: savingWorkout,
-                            saved: workoutSaved,
-                            copy: copy,
-                            onSession: onSession,
-                            onTrain: onTrain),
+                        MochiTourTarget(
+                            id: MochiTourIds.todaySession,
+                            child: _SessionCard(
+                                key: const ValueKey('today-session-card'),
+                                workout: data?.todayWorkout,
+                                hasPlan: hasPlan,
+                                planGenerating: planGenerating,
+                                onGeneratePlan: onGeneratePlan,
+                                past: DateUtils.dateOnly(date).isBefore(
+                                    DateUtils.dateOnly(now ?? DateTime.now())),
+                                onSaveWorkout: onSaveWorkout,
+                                saving: savingWorkout,
+                                saved: workoutSaved,
+                                copy: copy,
+                                onSession: onSession,
+                                onTrain: onTrain)),
                         const SizedBox(height: 24),
                         ValueListenableBuilder<List<RecoveryPoint>>(
                             valueListenable: recoveryUpdates ??
@@ -367,21 +374,27 @@ class TodayDashboard extends StatelessWidget {
                             title: copy.text('nutrition'),
                             onTap: onNutrition),
                         const SizedBox(height: 12),
-                        _NutritionCard(
-                            nutrition: data?.nutrition,
-                            onAddMeal: onAddMeal,
-                            copy: copy,
-                            onTap: onNutrition),
+                        MochiTourTarget(
+                            id: MochiTourIds.todayNutrition,
+                            child: _NutritionCard(
+                                nutrition: data?.nutrition,
+                                onAddMeal: onAddMeal,
+                                copy: copy,
+                                onTap: onNutrition)),
                         const SizedBox(height: 16),
-                        WaterIntakeCard(
-                            consumedMl: data?.nutrition.water.consumed,
-                            targetMl: data?.nutrition.water.target,
-                            onTap: onWater),
+                        MochiTourTarget(
+                            id: MochiTourIds.todayWater,
+                            child: WaterIntakeCard(
+                                consumedMl: data?.nutrition.water.consumed,
+                                targetMl: data?.nutrition.water.target,
+                                onTap: onWater)),
                       ],
                     ])),
                 if (!loading && onUpdateStats != null) ...[
                   const SizedBox(height: 24),
-                  UpdateStatsCard(onPressed: onUpdateStats!),
+                  MochiTourTarget(
+                      id: MochiTourIds.todayStats,
+                      child: UpdateStatsCard(onPressed: onUpdateStats!)),
                 ],
               ]),
             )
@@ -564,12 +577,12 @@ class _SessionCard extends StatelessWidget {
     final actionLabel = isNoPlan
         ? copy.text(planGenerating ? 'planGenerating' : 'generatePlan')
         : copy.text(rest
-        ? 'openPlan'
-        : complete
-            ? 'todayReviewSession'
-            : progress
-                ? 'todayContinueSession'
-                : 'startSession');
+            ? 'openPlan'
+            : complete
+                ? 'todayReviewSession'
+                : progress
+                    ? 'todayContinueSession'
+                    : 'startSession');
     return SessionOverviewCard(
       titleFirst: true,
       status: w == null
@@ -584,7 +597,9 @@ class _SessionCard extends StatelessWidget {
       title: isRestDay
           ? copy.text('restDay')
           : (rest
-              ? (isNoPlan ? copy.text('noPlanGenerated') : copy.text('todayNoSession'))
+              ? (isNoPlan
+                  ? copy.text('noPlanGenerated')
+                  : copy.text('todayNoSession'))
               : w.sessionTitle ?? w.workoutTitle),
       metrics: [
         if (!rest && w.durationMinutes > 0)
@@ -614,11 +629,12 @@ class _SessionCard extends StatelessWidget {
       onAction: isNoPlan
           ? (onGeneratePlan ?? onTrain)
           : missed
-          ? onSaveWorkout
-          : rest
-              ? onTrain
-              : onSession,
-      onTap: isNoPlan ? (onGeneratePlan ?? onTrain) : (rest ? onTrain : onSession),
+              ? onSaveWorkout
+              : rest
+                  ? onTrain
+                  : onSession,
+      onTap:
+          isNoPlan ? (onGeneratePlan ?? onTrain) : (rest ? onTrain : onSession),
       busy: missed && saving,
       primary: !rest || isNoPlan,
     );

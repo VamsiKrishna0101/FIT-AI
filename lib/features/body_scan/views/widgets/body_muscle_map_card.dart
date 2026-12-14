@@ -11,12 +11,17 @@ import 'anatomical_training_map.dart';
 import 'body_controls.dart';
 import 'body_calendar.dart';
 import 'body_muscle_details_sheet.dart';
+import '../../../tour/mochi_tour.dart';
 
 class BodyMapPalette {
-  static const planned = Color(0xFF5E9EFF); // High-tech electric cerulean for planned targets
-  static const progress = Color(0xFFFFB347); // Vibrant radiant amber for in progress
-  static const completed = Color(0xFF34D399); // Crisp athletic emerald mint for completed
-  static const neutral = Color(0xFF2A2E35); // Sleek matte obsidian for untouched muscles
+  static const planned =
+      Color(0xFF5E9EFF); // High-tech electric cerulean for planned targets
+  static const progress =
+      Color(0xFFFFB347); // Vibrant radiant amber for in progress
+  static const completed =
+      Color(0xFF34D399); // Crisp athletic emerald mint for completed
+  static const neutral =
+      Color(0xFF2A2E35); // Sleek matte obsidian for untouched muscles
 }
 
 class BodyMuscleMapCard extends StatefulWidget {
@@ -65,8 +70,8 @@ class _BodyMuscleMapCardState extends State<BodyMuscleMapCard> {
       }
       final isCompleted =
           (r.plannedSets > 0 && r.completedSets >= r.plannedSets) ||
-          r.status == 'completed' ||
-          (r.plannedSets == 0 && r.completedSets >= 3);
+              r.status == 'completed' ||
+              (r.plannedSets == 0 && r.completedSets >= 3);
       final isInProgress = !isCompleted &&
           (r.status == 'in_progress' ||
               r.completedSets > 0 ||
@@ -155,38 +160,44 @@ class _BodyMuscleMapCardState extends State<BodyMuscleMapCard> {
             Expanded(
                 child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: CupertinoSlidingSegmentedControl<bool>(
-                        groupValue: _trained,
-                        backgroundColor: const Color(0xFF16191D),
-                        thumbColor: const Color(0xFF2C3036),
-                        padding: const EdgeInsets.all(3),
-                        onValueChanged: (trained) {
-                          if (trained == null || trained == _trained) return;
-                          setState(() => _trained = trained);
-                          widget.onModeChanged?.call(trained);
-                        },
-                        children: {
-                          for (final trained in [true, false])
-                            trained: Padding(
-                                key: ValueKey(trained
-                                    ? 'body-map-trained'
-                                    : 'body-map-plan'),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                                child: FitnessText(
-                                    trained ? 'Trained' : 'Planned',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: trained == _trained
-                                            ? Colors.white
-                                            : FitnessTheme.muted)))
-                        }))),
+                    child: MochiTourTarget(
+                        id: MochiTourIds.bodyMode,
+                        child: CupertinoSlidingSegmentedControl<bool>(
+                            groupValue: _trained,
+                            backgroundColor: const Color(0xFF16191D),
+                            thumbColor: const Color(0xFF2C3036),
+                            padding: const EdgeInsets.all(3),
+                            onValueChanged: (trained) {
+                              if (trained == null || trained == _trained) {
+                                return;
+                              }
+                              setState(() => _trained = trained);
+                              widget.onModeChanged?.call(trained);
+                            },
+                            children: {
+                              for (final trained in [true, false])
+                                trained: Padding(
+                                    key: ValueKey(trained
+                                        ? 'body-map-trained'
+                                        : 'body-map-plan'),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 10),
+                                    child: FitnessText(
+                                        trained ? 'Trained' : 'Planned',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: trained == _trained
+                                                ? Colors.white
+                                                : FitnessTheme.muted)))
+                            })))),
             const SizedBox(width: 12),
             if (widget.loading) const CupertinoActivityIndicator(radius: 7),
-            AppDateFilterButton(
-                key: const ValueKey('body-calendar-button'),
-                onPressed: _calendar),
+            MochiTourTarget(
+                id: MochiTourIds.bodyCalendar,
+                child: AppDateFilterButton(
+                    key: const ValueKey('body-calendar-button'),
+                    onPressed: _calendar)),
           ]),
           const SizedBox(height: 14),
           Wrap(
@@ -232,58 +243,64 @@ class _BodyMuscleMapCardState extends State<BodyMuscleMapCard> {
                 onPressed: widget.onRetry,
                 child: const FitnessText('Retry training data')),
           const SizedBox(height: 16),
-          Semantics(
-              container: true,
-              customSemanticsActions: {
-                for (final id
-                    in musclePaths(back: _back, female: widget.female).keys)
-                  CustomSemanticsAction(
-                          label: fitnessText(context, bodyRegionNames[id]!)):
-                      () => _details(id),
-              },
-              child: Center(
-                  child: LayoutBuilder(
-                      builder: (context, constraints) => SizedBox(
-                          width:
-                              (constraints.maxWidth * .66).clamp(160.0, 226.0),
-                          child: AnimatedSwitcher(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 220),
-                              child: AnatomicalTrainingMap(
-                                  key: ValueKey(_back
-                                      ? 'body-back-map'
-                                      : 'body-front-map'),
-                                  back: _back,
-                                  female: widget.female,
-                                  colors: colors,
-                                  satin: true,
-                                  onSelected: _details)))))),
-          const SizedBox(height: 14),
-          Center(
-              child: CupertinoSlidingSegmentedControl<bool>(
-                  groupValue: _back,
-                  backgroundColor: const Color(0xFF141618),
-                  thumbColor: const Color(0xFF2C3036),
-                  padding: const EdgeInsets.all(3),
-                  onValueChanged: (back) {
-                    if (back != null) setState(() => _back = back);
+          MochiTourTarget(
+              id: MochiTourIds.bodyMap,
+              child: Semantics(
+                  container: true,
+                  customSemanticsActions: {
+                    for (final id
+                        in musclePaths(back: _back, female: widget.female).keys)
+                      CustomSemanticsAction(
+                          label:
+                              fitnessText(context, bodyRegionNames[id]!)): () =>
+                          _details(id),
                   },
-                  children: {
-                for (final back in [false, true])
-                  back: Padding(
-                      key:
-                          ValueKey(back ? 'body-show-back' : 'body-show-front'),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 7),
-                      child: FitnessText(back ? 'Back view' : 'Front view',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: _back == back
-                                  ? Colors.white
-                                  : FitnessTheme.muted)))
-              })),
+                  child: Center(
+                      child: LayoutBuilder(
+                          builder: (context, constraints) => SizedBox(
+                              width: (constraints.maxWidth * .66)
+                                  .clamp(160.0, 226.0),
+                              child: AnimatedSwitcher(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
+                                  child: AnatomicalTrainingMap(
+                                      key: ValueKey(_back
+                                          ? 'body-back-map'
+                                          : 'body-front-map'),
+                                      back: _back,
+                                      female: widget.female,
+                                      colors: colors,
+                                      satin: true,
+                                      onSelected: _details))))))),
+          const SizedBox(height: 14),
+          MochiTourTarget(
+              id: MochiTourIds.bodySide,
+              child: Center(
+                  child: CupertinoSlidingSegmentedControl<bool>(
+                      groupValue: _back,
+                      backgroundColor: const Color(0xFF141618),
+                      thumbColor: const Color(0xFF2C3036),
+                      padding: const EdgeInsets.all(3),
+                      onValueChanged: (back) {
+                        if (back != null) setState(() => _back = back);
+                      },
+                      children: {
+                    for (final back in [false, true])
+                      back: Padding(
+                          key: ValueKey(
+                              back ? 'body-show-back' : 'body-show-front'),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 7),
+                          child: FitnessText(back ? 'Back view' : 'Front view',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: _back == back
+                                      ? Colors.white
+                                      : FitnessTheme.muted)))
+                  }))),
           const SizedBox(height: 16),
           if (!_trained && data != null && !data.hasPlan) ...[
             const SizedBox(height: 12),

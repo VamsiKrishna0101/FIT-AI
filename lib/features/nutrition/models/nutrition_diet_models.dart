@@ -20,6 +20,8 @@ class FoodPortion {
 class NutritionFoodItemModel {
   final String id;
   final String canonicalName;
+  final String? familyName, thumbnailUrl;
+  final List<NutritionFoodItemModel> variants;
   String get name => foodDisplayName(id, canonicalName);
   final String? brand;
   final String category;
@@ -39,6 +41,9 @@ class NutritionFoodItemModel {
   const NutritionFoodItemModel({
     required this.id,
     required String name,
+    this.familyName,
+    this.thumbnailUrl,
+    this.variants = const [],
     this.brand,
     required this.category,
     this.imageUrl,
@@ -81,6 +86,13 @@ class NutritionFoodItemModel {
         ? Map<String, dynamic>.from(json['imageAttribution'] as Map)
         : null;
     return NutritionFoodItemModel(
+      familyName: json['familyName'] as String?,
+      thumbnailUrl: json['thumbnailUrl'] as String?,
+      variants: (json['variants'] as List? ?? const [])
+          .whereType<Map>()
+          .map((v) =>
+              NutritionFoodItemModel.fromJson(Map<String, dynamic>.from(v)))
+          .toList(),
       id: (json['id'] ?? '').toString(),
       name: (json['canonicalName'] ?? json['name'] ?? 'Custom Food').toString(),
       brand: json['brand']?.toString(),
@@ -125,6 +137,10 @@ class NutritionFoodItemModel {
     return {
       'id': id,
       'name': canonicalName,
+      if (familyName != null) 'familyName': familyName,
+      if (thumbnailUrl != null) 'thumbnailUrl': thumbnailUrl,
+      if (variants.isNotEmpty)
+        'variants': variants.map((v) => v.toJson()).toList(),
       'brand': brand,
       'category': category,
       'imageUrl': imageUrl,

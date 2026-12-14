@@ -56,9 +56,9 @@ class FoodArt extends StatelessWidget {
               const Color(0xFF262626)
             ])),
         child: Center(child: Icon(icon, color: tint, size: size * .43)));
-    final url = food.imageUrl;
+    final url = size <= 84 ? food.thumbnailUrl ?? food.imageUrl : food.imageUrl;
     return Semantics(
-        label: url == null
+        label: food.imageUrl == null
             ? '${foodCategories[food.category] ?? 'Food'} category icon'
             : food.name,
         child: ClipRRect(

@@ -25,6 +25,7 @@ import 'body_measurements_view.dart';
 import 'body_history_view.dart';
 import '../models/body_measurement_baseline.dart';
 import 'widgets/body_measurement_dashboard.dart';
+import '../../tour/mochi_tour.dart';
 
 class BodyView extends StatefulWidget {
   final VoidCallback onTrain;
@@ -41,7 +42,14 @@ class BodyView extends StatefulWidget {
   State<BodyView> createState() => _BodyViewState();
 }
 
-class _BodyViewState extends State<BodyView> with WidgetsBindingObserver {
+class _BodyViewState extends State<BodyView>
+    with WidgetsBindingObserver, MochiTourHost<BodyView> {
+  @override
+  MochiTourTab get tourTab => MochiTourTab.body;
+
+  @override
+  bool get tourReady => widget.isActive && !_loading && _data != null;
+
   BodyAssessmentRepository get _repository =>
       widget.repository ?? BodyAssessmentRepository.shared;
   final _overview = ValueNotifier<BodyOverview?>(null);
@@ -394,83 +402,87 @@ class _BodyViewState extends State<BodyView> with WidgetsBindingObserver {
       ));
 
   @override
-  Widget build(BuildContext context) => FitnessTheme(
-          child: Scaffold(
-        backgroundColor: FitnessTheme.canvas,
-        body: SafeArea(
-            bottom: false,
-            child: Column(children: [
-              const Padding(
-                key: ValueKey('body-fixed-header'),
-                padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                          child: FitnessText('Body',
-                              style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -.7))),
-                    ]),
+  Widget build(BuildContext context) {
+    checkTour();
+    return tourScope(FitnessTheme(
+        child: Scaffold(
+      backgroundColor: FitnessTheme.canvas,
+      body: SafeArea(
+          bottom: false,
+          child: Column(children: [
+            const Padding(
+              key: ValueKey('body-fixed-header'),
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                    child: FitnessText('Body',
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -.7))),
+              ]),
+            ),
+            Expanded(
+                child: RefreshIndicator(
+              color: FitnessTheme.silver,
+              onRefresh: () async {
+                await _repository.invalidate();
+                await _load(refresh: true);
+              },
+              child: ListView(
+                key: const ValueKey('body-scroll'),
+                physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics()),
+                padding: EdgeInsets.fromLTRB(16, 8, 16,
+                    LiquidSilverBottomBar.scrollBottomInset(context)),
+                children: [
+                  if (_error != null && !_loading)
+                    FitnessCard(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          FitnessText(_error!,
+                              style: const TextStyle(
+                                  fontSize: 13, color: FitnessTheme.muted)),
+                          TextButton(
+                              onPressed: _load,
+                              child: const FitnessText('Retry')),
+                        ])),
+                  BodyMuscleMapCard(
+                      key: ValueKey('body-map-$_owner'),
+                      data: _mapData,
+                      female: _data?.female ?? (_mapData?.gender == 'FEMALE'),
+                      loading: _mapLoading,
+                      week: _week,
+                      onWeekChanged: _changeWeek,
+                      onExercise: _openExercise,
+                      onExerciseSelection: _openExerciseSelection,
+                      selection: _selection,
+                      onSelectionChanged: _changeSelection,
+                      onModeChanged: _changeMode,
+                      onPreparePlan: _preparePlan,
+                      canCreatePlan: _data != null &&
+                          BodyMeasurementBaseline(_data!).isComplete,
+                      error: _mapError,
+                      onRetry: _load,
+                      onTrain: widget.onTrain),
+                  const SizedBox(height: 22),
+                  if (_data != null)
+                    MotionEntrance(
+                        child: MochiTourTarget(
+                            id: MochiTourIds.bodyMeasurements,
+                            child: BodyMeasurementDashboard(
+                              key: ValueKey(_owner),
+                              overview: _data!,
+                              onUpdate: _update,
+                              onMeasurements: _measurements,
+                              onHistory: _history,
+                            ))),
+                ],
               ),
-              Expanded(
-                  child: RefreshIndicator(
-                color: FitnessTheme.silver,
-                onRefresh: () async {
-                  await _repository.invalidate();
-                  await _load(refresh: true);
-                },
-                child: ListView(
-                  key: const ValueKey('body-scroll'),
-                  physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics()),
-                  padding: EdgeInsets.fromLTRB(16, 8, 16,
-                      LiquidSilverBottomBar.scrollBottomInset(context)),
-                  children: [
-                    if (_error != null && !_loading)
-                      FitnessCard(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            FitnessText(_error!,
-                                style: const TextStyle(
-                                    fontSize: 13, color: FitnessTheme.muted)),
-                            TextButton(
-                                onPressed: _load,
-                                child: const FitnessText('Retry')),
-                          ])),
-                    BodyMuscleMapCard(
-                        key: ValueKey('body-map-$_owner'),
-                        data: _mapData,
-                        female: _data?.female ?? (_mapData?.gender == 'FEMALE'),
-                        loading: _mapLoading,
-                        week: _week,
-                        onWeekChanged: _changeWeek,
-                        onExercise: _openExercise,
-                        onExerciseSelection: _openExerciseSelection,
-                        selection: _selection,
-                        onSelectionChanged: _changeSelection,
-                        onModeChanged: _changeMode,
-                        onPreparePlan: _preparePlan,
-                        canCreatePlan: _data != null &&
-                            BodyMeasurementBaseline(_data!).isComplete,
-                        error: _mapError,
-                        onRetry: _load,
-                        onTrain: widget.onTrain),
-                    const SizedBox(height: 22),
-                    if (_data != null)
-                      MotionEntrance(
-                          child: BodyMeasurementDashboard(
-                        key: ValueKey(_owner),
-                        overview: _data!,
-                        onUpdate: _update,
-                        onMeasurements: _measurements,
-                        onHistory: _history,
-                      )),
-                  ],
-                ),
-              )),
-            ])),
-      ));
+            )),
+          ])),
+    )));
+  }
 }

@@ -33,7 +33,7 @@ class WeeklyPlanView extends StatefulWidget {
       {super.key,
       this.repository,
       this.initialPlanId,
-      this.requestAiConsent = ensureAiSharingConsent,
+      this.requestAiConsent = continueWithPlanner,
       this.fromOnboarding = false,
       this.startGenerationOnOpen = false,
       this.initialStartDate});
