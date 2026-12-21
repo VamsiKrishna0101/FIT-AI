@@ -11,6 +11,7 @@ import '../components/liquid_water_visual.dart';
 import '../components/water_intake_card.dart';
 import '../models/nutrition_diet_models.dart';
 import '../repositories/nutrition_repository.dart';
+import '../../subscription/pro_access.dart';
 
 class HydrationView extends StatefulWidget {
   final DateTime? date;
@@ -98,6 +99,7 @@ class _HydrationViewState extends State<HydrationView> {
 
   Future<void> _add(int ml) async {
     if (_saving || _readOnly) return;
+    if (!await ensurePro(context, ProFeature.food) || !mounted) return;
     final revision = AppDataMode.shared.revision;
     final baseline = _consumed ?? 0;
     setState(() => _saving = true);

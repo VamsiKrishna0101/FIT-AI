@@ -59,21 +59,15 @@ void main() {
           home: RepaintBoundary(
               key: const ValueKey('auth-preview'),
               child: AuthView(initialSignIn: signIn, socialSignIn: social)));
-  testWidgets('unconfigured providers are honest and do not initialize SDKs',
+  testWidgets('unavailable providers are hidden and do not initialize SDKs',
       (tester) async {
     await tester.pumpWidget(app(social: UnconfiguredSocial()));
     await tester.pumpAndSettle();
-    // Apple uses the HIG white filled button; Google stays outlined.
-    final buttons = <ButtonStyleButton>[
-      ...tester.widgetList<ElevatedButton>(find.byType(ElevatedButton)),
-      ...tester.widgetList<OutlinedButton>(find.byType(OutlinedButton)),
-    ];
-    expect(buttons.length, 2);
-    expect(buttons.every((button) => button.onPressed == null), isTrue);
+    expect(find.byKey(const ValueKey('auth-apple')), findsNothing);
+    expect(find.byKey(const ValueKey('auth-google')), findsNothing);
     expect(find.text('Coming soon'), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
-    expect(
-        find.byType(Image), findsOneWidget); // Only Google's small brand mark
+    expect(find.byType(Image), findsNothing);
     expect(
         tester
             .widget<ColoredBox>(find.byKey(const ValueKey('auth-background')))

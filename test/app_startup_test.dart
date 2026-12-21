@@ -10,6 +10,7 @@ import 'package:setcraft/core/branding/app_startup.dart';
 import 'package:setcraft/core/branding/setcraft_brand.dart';
 import 'package:setcraft/features/onboarding/data/starter_plan_repository.dart';
 import 'package:setcraft/features/onboarding/views/starter_plan_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _PendingStarterRepository extends StarterPlanRepository {
   final response = Completer<Map<String, dynamic>>();
@@ -20,6 +21,7 @@ class _PendingStarterRepository extends StarterPlanRepository {
 void main() {
   testWidgets('complete mark persists across session and account setup checks',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({
       'fitai_access_token': 'test-session',
       'fitai_user_id': 'startup-user'

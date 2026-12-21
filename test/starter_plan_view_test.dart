@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:setcraft/core/components/liquid_chrome_button.dart';
 import 'package:setcraft/features/onboarding/data/starter_plan_repository.dart';
 import 'package:setcraft/features/onboarding/views/starter_plan_view.dart';
@@ -264,7 +265,6 @@ Widget screen(
       home: RepaintBoundary(
           key: capture,
           child: StarterPlanView(
-              requestAiConsent: (_) async => true,
               repository: repo,
               subscription: service,
               onComplete: done,
@@ -287,6 +287,7 @@ void main() {
       await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
     }
   });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUp(() => FlutterSecureStorage.setMockInitialValues(
       {'fitai_access_token': 'opaque', 'fitai_user_id': 'starter-test'}));
 
@@ -303,7 +304,11 @@ void main() {
   testWidgets('Visual plan opens membership only after Unlock full plan',
       (tester) async {
     final repo = StarterRepo(), service = TrialService();
-    await tester.pumpWidget(screen(repo, service, (_) {}));
+    var left = 0;
+    await tester.pumpWidget(screen(repo, service, (id) {
+      expect(id, isNull);
+      left++;
+    }));
     await tester.pumpAndSettle();
     expect(find.text('Your plan is ready'), findsOneWidget);
     expect(find.byType(SubscriptionView), findsNothing);
@@ -320,13 +325,17 @@ void main() {
     expect(find.text('\$9.99'), findsOneWidget);
     expect(find.text('\$69.00'), findsOneWidget);
     expect(find.text('Save 42%'), findsOneWidget);
-    // The trial timeline follows the plans and their terms.
-    await tester.scrollUntilVisible(find.text('Day 12'), 150,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.text('Day 1'), findsOneWidget);
+    // Close goes back to the plan; Continue free opens the app without it.
     await tester.tap(find.byKey(const ValueKey('membership-close')));
     await tester.pumpAndSettle();
     expect(find.text('Your plan is ready'), findsOneWidget);
+    expect(left, 0);
+    await tester.tap(find.byKey(const ValueKey('starter-unlock')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('membership-continue-free')));
+    // The app replaces this screen, which stays busy until then.
+    await tester.pump(const Duration(seconds: 1));
+    expect(left, 1);
     expect(repo.activations, 0);
     expect(service.starts, 0);
   });
@@ -603,7 +612,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.dark(),
       home: StarterPlanView(
-        requestAiConsent: (_) async => true,
         repository: repo,
         subscription: service,
         onComplete: (_) {},
@@ -637,7 +645,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.dark(),
       home: StarterPlanView(
-        requestAiConsent: (_) async => true,
         repository: repo,
         subscription: TrialService(),
         onComplete: (_) {},
@@ -666,7 +673,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.dark(),
       home: StarterPlanView(
-        requestAiConsent: (_) async => true,
         repository: repo,
         subscription: service,
         onComplete: (_) {},

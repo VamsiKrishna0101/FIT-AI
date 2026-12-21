@@ -196,23 +196,27 @@ class SettingsRow extends StatelessWidget {
               ] else if (value != null) ...[
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .06),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: FitnessText(
-                      value!,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: FitnessTheme.silver,
-                        fontWeight: FontWeight.w500,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    heightFactor: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .06),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      child: FitnessText(
+                        value!,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: FitnessTheme.silver,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),

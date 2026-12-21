@@ -1,6 +1,116 @@
 // Mochi's in-app lines share the app's eight non-English language families.
 const _locales = ['de', 'fr', 'sv', 'no', 'da', 'nl', 'es', 'it'];
 const _copy = <String, List<String>>{
+  "+{amount} kg more than last time. You're getting stronger": [
+    "+{amount} kg mehr als letztes Mal. Du wirst stärker",
+    "+{amount} kg de plus que la dernière fois. Tu deviens plus fort",
+    "+{amount} kg mer än förra gången. Du blir starkare",
+    "+{amount} kg mer enn sist. Du blir sterkere",
+    "+{amount} kg mere end sidst. Du bliver stærkere",
+    "+{amount} kg meer dan vorige keer. Je wordt sterker",
+    "+{amount} kg más que la última vez. Te estás haciendo más fuerte",
+    "+{amount} kg in più dell’ultima volta. Stai diventando più forte"
+  ],
+  "{count} more reps than last time. Keep climbing": [
+    "{count} Wiederholungen mehr als letztes Mal. Weiter so",
+    "{count} répétitions de plus que la dernière fois. Continue",
+    "{count} fler reps än förra gången. Fortsätt klättra",
+    "{count} flere reps enn sist. Fortsett oppover",
+    "{count} flere gentagelser end sidst. Bliv ved",
+    "{count} herhalingen meer dan vorige keer. Blijf klimmen",
+    "{count} repeticiones más que la última vez. Sigue subiendo",
+    "{count} ripetizioni in più dell’ultima volta. Continua a salire"
+  ],
+  "New baseline set. Next time, we beat it": [
+    "Neue Bestmarke gesetzt. Nächstes Mal schlagen wir sie",
+    "Nouvelle référence posée. La prochaine fois, on la bat",
+    "Ny baslinje satt. Nästa gång slår vi den",
+    "Ny basis satt. Neste gang slår vi den",
+    "Ny basis sat. Næste gang slår vi den",
+    "Nieuwe basis gezet. Volgende keer verslaan we hem",
+    "Nueva base marcada. La próxima vez la superamos",
+    "Nuovo punto di partenza. La prossima volta lo battiamo"
+  ],
+  "{sets} sets in the bag. This is where it starts": [
+    "{sets} Sätze geschafft. Hier fängt es an",
+    "{sets} séries dans la poche. Tout commence ici",
+    "{sets} set klara. Det är här det börjar",
+    "{sets} sett i boks. Det er her det starter",
+    "{sets} sæt i hus. Det er her, det starter",
+    "{sets} sets binnen. Hier begint het",
+    "{sets} series hechas. Aquí empieza todo",
+    "{sets} serie fatte. È qui che inizia"
+  ],
+  "Day one of the glow up. I saw every rep": [
+    "Tag eins deines Glow-ups. Ich habe jede Wiederholung gesehen",
+    "Jour un de ta transformation. J’ai vu chaque répétition",
+    "Dag ett av din glow up. Jag såg varje rep",
+    "Dag én av glow-upen. Jeg så hver rep",
+    "Dag ét af din glow up. Jeg så hver gentagelse",
+    "Dag één van je glow-up. Ik zag elke herhaling",
+    "Día uno de tu glow up. Vi cada repetición",
+    "Giorno uno del tuo glow up. Ho visto ogni ripetizione"
+  ],
+  "{sets} sets, {reps} reps. You showed up and it shows": [
+    "{sets} Sätze, {reps} Wiederholungen. Du warst da, und man sieht es",
+    "{sets} séries, {reps} répétitions. Tu étais là et ça se voit",
+    "{sets} set, {reps} reps. Du dök upp och det syns",
+    "{sets} sett, {reps} reps. Du møtte opp, og det synes",
+    "{sets} sæt, {reps} gentagelser. Du mødte op, og det kan ses",
+    "{sets} sets, {reps} herhalingen. Je kwam opdagen en dat zie je",
+    "{sets} series, {reps} repeticiones. Apareciste y se nota",
+    "{sets} serie, {reps} ripetizioni. Ti sei presentato e si vede"
+  ],
+  "Another one done. Stronger than yesterday": [
+    "Wieder eins geschafft. Stärker als gestern",
+    "Encore une de faite. Plus fort qu’hier",
+    "Ett till klart. Starkare än igår",
+    "Enda en ferdig. Sterkere enn i går",
+    "Endnu en klaret. Stærkere end i går",
+    "Weer eentje klaar. Sterker dan gisteren",
+    "Otro más hecho. Más fuerte que ayer",
+    "Un altro fatto. Più forte di ieri"
+  ],
+  "Workout locked in. I'm so proud of you": [
+    "Training im Kasten. Ich bin so stolz auf dich",
+    "Séance validée. Je suis tellement fier de toi",
+    "Passet är klart. Jag är så stolt över dig",
+    "Økta er i boks. Jeg er så stolt av deg",
+    "Træningen er i hus. Jeg er så stolt af dig",
+    "Training binnen. Ik ben zo trots op je",
+    "Entreno completado. Estoy muy orgulloso de ti",
+    "Allenamento chiuso. Sono così fiero di te"
+  ],
+  "{min} minutes of pure work. Main character energy": [
+    "{min} Minuten pure Arbeit. Hauptfigur-Energie",
+    "{min} minutes de pur effort. Énergie de personnage principal",
+    "{min} minuter rent jobb. Huvudperson-energi",
+    "{min} minutter rent arbeid. Hovedperson-energi",
+    "{min} minutters rent arbejde. Hovedperson-energi",
+    "{min} minuten puur werk. Hoofdpersonage-energie",
+    "{min} minutos de puro trabajo. Energía de protagonista",
+    "{min} minuti di puro lavoro. Energia da protagonista"
+  ],
+  "Best set": [
+    "Bester Satz",
+    "Meilleure série",
+    "Bästa set",
+    "Beste sett",
+    "Bedste sæt",
+    "Beste set",
+    "Mejor serie",
+    "Serie migliore"
+  ],
+  "{xp} XP to level {level}": [
+    "{xp} XP bis Level {level}",
+    "{xp} XP avant le niveau {level}",
+    "{xp} XP till nivå {level}",
+    "{xp} XP til nivå {level}",
+    "{xp} XP til niveau {level}",
+    "{xp} XP tot level {level}",
+    "{xp} XP para el nivel {level}",
+    "{xp} XP al livello {level}"
+  ],
   "Workout done! That's how progress is made": [
     "Training geschafft! So entsteht Fortschritt",
     "Séance terminée ! C’est comme ça qu’on progresse",

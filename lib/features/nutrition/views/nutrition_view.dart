@@ -16,6 +16,7 @@ import '../components/planned_meals_section.dart';
 import '../components/nutrition_summary_card.dart';
 import '../components/nutrition_meal_diary.dart';
 import '../../../core/localization/fitness_copy.dart';
+import '../../subscription/pro_access.dart';
 
 class NutritionView extends StatefulWidget {
   final TodayDietPlanModel? initial;
@@ -94,8 +95,9 @@ class _NutritionViewState extends State<NutritionView> {
     }
   }
 
-  void _add([String slot = 'LUNCH']) {
+  Future<void> _add([String slot = 'LUNCH']) async {
     if (!mounted || _readOnly) return;
+    if (!await ensurePro(context, ProFeature.food) || !mounted) return;
     Navigator.of(context).push(AppPageRoute(
         builder: (_) => FoodLibraryView(
             initialMealType: slot, onMealAdded: () => _load(refresh: true))));

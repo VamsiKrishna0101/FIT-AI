@@ -20,7 +20,6 @@ import 'package:setcraft/features/train/views/exercise_library_view.dart';
 import 'package:setcraft/features/train/views/exercise_detail_view.dart';
 import 'package:setcraft/features/train/views/today_plan_view.dart';
 import 'package:setcraft/features/train/components/add_exercise_sheet.dart';
-import 'package:setcraft/features/train/components/exercise_thumbnail.dart';
 import 'package:setcraft/features/today/models/session_guidance.dart';
 
 Map<String, dynamic> _exercise(String id, String locale) => {
@@ -96,6 +95,12 @@ class _Adapter implements HttpClientAdapter {
                     e['bodyPart'] == query['bodyPart']) &&
                 (query['equipment'] == null ||
                     e['equipment'] == query['equipment']) &&
+                (query['muscle'] == null ||
+                    {'chest': 'Pectorals', 'lats': 'Lats'}[query['muscle']] ==
+                        e['target']) &&
+                (query['gear'] == null ||
+                    {'dumbbell': 'Dumbbell', 'band': 'Band'}[query['gear']] ==
+                        e['equipment']) &&
                 ['name', 'bodyPart', 'target', 'equipment'].any((field) =>
                     (e[field] as String)
                         .toLowerCase()
@@ -231,6 +236,30 @@ Future<void> _capture(WidgetTester tester, String filename) async {
     File('build/$filename').writeAsBytesSync(bytes!.buffer.asUint8List());
     image.dispose();
   });
+}
+
+// The start screen only offers muscles: open Chest to see exercises.
+Future<void> _list(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('muscle-tile-chest')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _top(WidgetTester tester) async {
+  tester
+      .widget<CustomScrollView>(find.byKey(const ValueKey('exercise-scroll')))
+      .controller!
+      .jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _chip(WidgetTester tester, String key) async {
+  // 'gear-chip-x' picks x from the Equipment dropdown ('all' = any).
+  await tester.tap(find.byKey(const ValueKey('gear-filter')));
+  await tester.pumpAndSettle();
+  await tester.tap(find
+      .byKey(ValueKey('gear-filter-${key.substring('gear-chip-'.length)}'))
+      .last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _scrollNext(WidgetTester tester) async {
@@ -426,36 +455,43 @@ void main() {
     addTearDown(() => ApiClient.shared.client.httpClientAdapter = original);
     await tester.pumpWidget(_app(ExerciseLibraryView(onExerciseAdded: () {})));
     await tester.pumpAndSettle();
+    expect(adapter.pageQueries, isEmpty);
+    await _list(tester);
     expect(adapter.pageQueries.single['pageSize'], 24);
+    expect(adapter.pageQueries.single['muscle'], 'chest');
     expect(find.byKey(const ValueKey('exercise-paged-0')), findsOneWidget);
     await _capture(tester, 'exercise-library-paginated-preview.png');
     await _scrollNext(tester);
     await tester.pumpAndSettle();
     expect(adapter.pageQueries.last['page'], 2);
+    // Chest holds the even rows; the second page starts at row 48.
     await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('exercise-paged-24')), 200,
-        scrollable: find.descendant(
-            of: find.byKey(const ValueKey('exercise-scroll')),
-            matching: find.byType(Scrollable)));
-    expect(find.byKey(const ValueKey('exercise-paged-24')), findsOneWidget);
+        find.byKey(const ValueKey('exercise-paged-48')), 200,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const ValueKey('exercise-scroll')),
+                matching: find.byType(Scrollable))
+            .first);
+    expect(find.byKey(const ValueKey('exercise-paged-48')), findsOneWidget);
     expect(find.byKey(const ValueKey('exercise-paged-0')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('filter-Muscle group-Back')));
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-lats')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(adapter.pageQueries.last['bodyPart'], 'Back');
+    expect(adapter.pageQueries.last['muscle'], 'lats');
     expect(adapter.pageQueries.last['page'], 1);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('exercise-paged-1')), findsOneWidget);
+    await _chip(tester, 'gear-chip-dumbbell');
+    expect(adapter.pageQueries.last['gear'], 'dumbbell');
     expect(find.text('No exercises found'), findsOneWidget);
     await tester.tap(find.text('Reset filters'));
     await tester.pumpAndSettle();
+    // The unfiltered page comes back from the repository's page cache.
+    expect(find.text('No exercises found'), findsNothing);
+    expect(find.byKey(const ValueKey('exercise-paged-1')), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('muscle-tile-lats')), findsOneWidget);
     await tester.enterText(
         find.byKey(const ValueKey('exercise-search')), 'Exercise 40');
     await tester.pumpAndSettle();
@@ -502,21 +538,13 @@ void main() {
     await tester.pumpAndSettle();
     await _scrollNext(tester);
     expect(find.byKey(const ValueKey('exercise-paged-48')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    final chip = find.byKey(const ValueKey('exercise-filters-active'));
-    expect(chip, findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('filter-Equipment-')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(chip, findsNothing);
+    await _top(tester);
+    await _chip(tester, 'gear-chip-dumbbell');
+    expect(adapter.pageQueries.last['gear'], 'dumbbell');
+    expect(adapter.pageQueries.last['search'], 'chest');
+    expect(adapter.pageQueries.last['page'], 1);
+    await _chip(tester, 'gear-chip-all');
+    expect(find.byKey(const ValueKey('exercise-paged-0')), findsOneWidget);
     expect(find.text('25 exercises'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -550,8 +578,7 @@ void main() {
     expect(find.byKey(const ValueKey('exercise-paged-47')), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets(
-      'demo filters stay scoped through searches, reset and detail caches',
+  testWidgets('exercise detail caches stay scoped to the demo gender',
       (tester) async {
     final adapter = _Adapter(),
         original = ApiClient.shared.client.httpClientAdapter;
@@ -559,42 +586,8 @@ void main() {
     addTearDown(() => ApiClient.shared.client.httpClientAdapter = original);
     await tester.pumpWidget(_app(ExerciseLibraryView(onExerciseAdded: () {})));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('demo-filter-male')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('demo-filter-male')));
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(adapter.pageQueries.last['mediaGender'], 'male');
-    expect(find.text('33 exercises'), findsNothing);
-    expect(find.byKey(const ValueKey('exercise-paged-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('exercise-paged-1')), findsNothing);
-    await tester.enterText(
-        find.byKey(const ValueKey('exercise-search')), 'chest');
-    await tester.pumpAndSettle();
-    expect(adapter.pageQueries.last['mediaGender'], 'male');
-    expect(find.text('17 exercises'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('demo-filter-female')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('demo-filter-female')));
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(adapter.pageQueries.last['mediaGender'], 'female');
-    expect(find.text('16 exercises'), findsNothing);
-    expect(find.byKey(const ValueKey('exercise-paged-0')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reset filters'));
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    // Reset can reuse the previously loaded unfiltered page without a new request.
-    expect(find.byKey(const ValueKey('active-demo-filter')), findsNothing);
-    expect(find.text('25 exercises'), findsNothing);
+    expect(find.byKey(const ValueKey('exercise-filters')), findsNothing);
+    adapter.detailQueries.clear();
     final male = await tester.runAsync(() =>
         WorkoutRepository.shared.getExerciseDetail('one', mediaGender: 'male'));
     final female = await tester.runAsync(() => WorkoutRepository.shared
@@ -607,72 +600,45 @@ void main() {
   });
 
   for (final locale in ['en', 'de']) {
-    testWidgets(
-        'Filters and matching previews fit narrow enlarged text: $locale',
+    testWidgets('Muscle tiles and chips fit narrow enlarged text: $locale',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 700);
       addTearDown(tester.view.reset);
       final capture = GlobalKey();
-      WorkoutExerciseModel demo(String id,
-              {bool male = true, bool female = true}) =>
+      WorkoutExerciseModel demo(String id, String equipment) =>
           WorkoutExerciseModel.fromJson({
             ..._exercise(id, locale),
             'name': 'Dumbbell press $id',
-            'mediaVariants': {
-              if (male) 'male': {'url': 'https://example.test/male/$id.mp4'},
-              if (female)
-                'female': {'url': 'https://example.test/female/$id.mp4'},
-            },
+            'equipment': equipment,
           });
       await tester.pumpWidget(RepaintBoundary(
           key: capture,
           child: _app(
               ExerciseLibraryView(onExerciseAdded: () {}, initialExercises: [
-                demo('both'),
-                demo('male-only', female: false),
-                demo('female-only', male: false),
+                demo('dumbbell', 'Dumbbell'),
+                demo('cable', 'Cable'),
               ]),
               locale: locale,
               scale: 1.8)));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('exercise-filters')));
+      final chest = find.byKey(const ValueKey('muscle-tile-chest'));
+      expect(tester.getRect(chest).right, lessThanOrEqualTo(320));
+      await tester.tap(chest);
       await tester.pumpAndSettle();
-      final female = find.byKey(const ValueKey('demo-filter-female'));
-      final male = find.byKey(const ValueKey('demo-filter-male'));
-      expect(female.hitTestable(), findsOneWidget);
-      expect(male.hitTestable(), findsOneWidget);
-      expect(tester.getRect(female).overlaps(tester.getRect(male)), false);
-      expect(tester.getRect(female).right, lessThanOrEqualTo(320));
-      await tester.tap(female);
-      await tester.pumpAndSettle();
+      await _chip(tester, 'gear-chip-cable');
+      expect(find.byKey(const ValueKey('exercise-cable')), findsOneWidget);
+      expect(find.byKey(const ValueKey('exercise-dumbbell')), findsNothing);
       await tester.runAsync(() async {
         final boundary =
             capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
         final image = await boundary.toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File('build/previews/exercise-filters-large-$locale.png');
+        final file = File('build/previews/exercise-chips-large-$locale.png');
         file.parent.createSync(recursive: true);
         file.writeAsBytesSync(bytes!.buffer.asUint8List());
         image.dispose();
       });
-      final apply =
-          find.text(locale == 'en' ? 'Apply filters' : 'Filter anwenden');
-      await tester.ensureVisible(apply);
-      await tester.tap(apply);
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('exercise-both')), 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('exercise-male-only')), findsNothing);
-      final previews =
-          tester.widgetList<ExerciseThumbnail>(find.byType(ExerciseThumbnail));
-      expect(previews, isNotEmpty);
-      expect(
-          previews.every(
-              (preview) => preview.exercise.url?.contains('/female/') == true),
-          true);
       expect(tester.takeException(), isNull);
     });
   }
@@ -685,6 +651,7 @@ void main() {
     addTearDown(() => ApiClient.shared.client.httpClientAdapter = original);
     await tester.pumpWidget(_app(ExerciseLibraryView(onExerciseAdded: () {})));
     await tester.pumpAndSettle();
+    await _list(tester);
     final before = adapter.pageQueries.length;
     final search = find.byKey(const ValueKey('exercise-search'));
     await tester.enterText(search, 'c');

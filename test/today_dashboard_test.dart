@@ -222,6 +222,8 @@ void main() {
     expect(find.text('No plan generated'), findsOneWidget);
     expect(find.text('Generate plan'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Generate plan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Generate plan'));
     await tester.pumpAndSettle();
 
@@ -345,6 +347,9 @@ void main() {
     expect(find.text('Check-in saved'), findsNothing);
     expect(find.text('Okay'), findsOneWidget);
     expect(find.text('Somewhat rested'), findsOneWidget);
+    // Mochi's card sits above Recovery, so scroll the ring into view first.
+    await tester.ensureVisible(find.text('70'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('70'));
     await tester.pumpAndSettle();
     expect(find.text('HRV'), findsNothing);

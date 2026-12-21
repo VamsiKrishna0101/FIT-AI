@@ -22,6 +22,8 @@ Future<void> fitaiNotificationBackground(RemoteMessage message) async {
 
 class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
   static final shared = NotificationService();
+  static const permissionDenied =
+      'Allow notifications in your phone settings, then enable them here.';
   static final messengerKey = GlobalKey<ScaffoldMessengerState>();
   final repository = NotificationsRepository();
   final _opened = StreamController<Map<String, String>>.broadcast();
@@ -136,8 +138,7 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
         allowed = _authorized(permission);
         notifyListeners();
         if (!allowed) {
-          throw StateError(
-              'Allow notifications in your phone settings, then enable them here.');
+          throw StateError(permissionDenied);
         }
 
         if (!SecureSessionStore.shared.sameOwner(

@@ -31,6 +31,7 @@ import '../../wellness/models/sleep_edit_window.dart';
 import '../../wellness/models/check_in_state.dart';
 import '../../../core/localization/fitness_text.dart';
 import '../../tour/mochi_tour.dart';
+import '../../subscription/pro_access.dart';
 
 class TodayHomeView extends StatefulWidget {
   final ValueChanged<int> onSelectTab;
@@ -150,7 +151,8 @@ class _TodayHomeViewState extends State<TodayHomeView>
   }
 
   Future<void> _maybePrompt() async {
-    if (_checkingPrompt || !_canPrompt) return;
+    // Check-ins are Pro: free members open them only by choice.
+    if (_checkingPrompt || proLocked() || !_canPrompt) return;
     _checkingPrompt = true;
     try {
       final date = _selectedDate;
@@ -175,6 +177,7 @@ class _TodayHomeViewState extends State<TodayHomeView>
         !canEditSleepDate(_selectedDate, _now)) {
       return;
     }
+    if (!await ensurePro(context, ProFeature.recovery) || !mounted) return;
     final date = _selectedDate;
     _checkInOpen = true;
     try {
@@ -293,7 +296,14 @@ class _TodayHomeViewState extends State<TodayHomeView>
     }
   }
 
+  /// Food and water are Pro. Earlier entries stay readable in Nutrition.
+  Future<void> _openFood(Widget page) async {
+    if (!await ensurePro(context, ProFeature.food) || !mounted) return;
+    _open(page);
+  }
+
   Future<void> _openGeneratePlan() async {
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     await Navigator.of(context).push(
       AppPageRoute<void>(
         page: const WeeklyPlanView(startGenerationOnOpen: true),
@@ -364,6 +374,7 @@ class _TodayHomeViewState extends State<TodayHomeView>
       _open(SavedRoutinesView(initial: existing));
       return;
     }
+    if (!await ensurePro(context, ProFeature.routines) || !mounted) return;
     setState(() => _savingWorkout = true);
     try {
       final saved = await TrainingRepository.shared.saveWorkout(date);
@@ -410,6 +421,7 @@ class _TodayHomeViewState extends State<TodayHomeView>
           onSession: () => _open(TrainView(
               standalone: true,
               initialDate: CacheScope.todayKey(_selectedDate))),
+          free: proLocked(),
           hasPlan: _planStatus != PlanStatus.none,
           planGenerating: _planStatus == PlanStatus.generating,
           onGeneratePlan: _openGeneratePlan,
@@ -419,12 +431,12 @@ class _TodayHomeViewState extends State<TodayHomeView>
                   standalone: true,
                   initialDate: CacheScope.todayKey(_selectedDate))),
           onNutrition: () => _open(NutritionView(date: _selectedDate)),
-          onWater: () => _open(HydrationView(
+          onWater: () => _openFood(HydrationView(
               date: _selectedDate,
               initialConsumedMl: _homeData?.nutrition.water.consumed,
               initialTargetMl: _homeData?.nutrition.water.target)),
           onAddMeal: DateUtils.isSameDay(_selectedDate, _now)
-              ? () => _open(FoodLibraryView(onMealAdded: () {
+              ? () => _openFood(FoodLibraryView(onMealAdded: () {
                     if (mounted) unawaited(_loadHome(refresh: true));
                   }))
               : null,

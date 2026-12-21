@@ -1,0 +1,1592 @@
+{
+ "guides": [
+  {
+   "id": "beginner-gym-3",
+   "level": "BEGINNER",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    3,
+    5
+   ],
+   "dayCount": 3,
+   "minMinutes": 44,
+   "maxMinutes": 47
+  },
+  {
+   "id": "beginner-gym-5",
+   "level": "BEGINNER",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "dayCount": 5,
+   "minMinutes": 22,
+   "maxMinutes": 47
+  },
+  {
+   "id": "beginner-home-3",
+   "level": "BEGINNER",
+   "place": "HOME",
+   "equipment": "A resistance band",
+   "weekdays": [
+    1,
+    3,
+    5
+   ],
+   "dayCount": 3,
+   "minMinutes": 40,
+   "maxMinutes": 40
+  },
+  {
+   "id": "beginner-home-5",
+   "level": "BEGINNER",
+   "place": "HOME",
+   "equipment": "A resistance band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "dayCount": 5,
+   "minMinutes": 22,
+   "maxMinutes": 40
+  },
+  {
+   "id": "beginner-mixed-3",
+   "level": "BEGINNER",
+   "place": "MIXED",
+   "equipment": "Gym equipment · A resistance band",
+   "weekdays": [
+    1,
+    3,
+    5
+   ],
+   "dayCount": 3,
+   "minMinutes": 40,
+   "maxMinutes": 47
+  },
+  {
+   "id": "beginner-mixed-5",
+   "level": "BEGINNER",
+   "place": "MIXED",
+   "equipment": "Gym equipment · A resistance band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "dayCount": 5,
+   "minMinutes": 22,
+   "maxMinutes": 47
+  },
+  {
+   "id": "intermediate-gym-5",
+   "level": "INTERMEDIATE",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 46,
+   "maxMinutes": 53
+  },
+  {
+   "id": "intermediate-gym-6",
+   "level": "INTERMEDIATE",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 46,
+   "maxMinutes": 52
+  },
+  {
+   "id": "intermediate-home-5",
+   "level": "INTERMEDIATE",
+   "place": "HOME",
+   "equipment": "Dumbbells and a band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 43,
+   "maxMinutes": 51
+  },
+  {
+   "id": "intermediate-home-6",
+   "level": "INTERMEDIATE",
+   "place": "HOME",
+   "equipment": "Dumbbells and a band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 42,
+   "maxMinutes": 48
+  },
+  {
+   "id": "intermediate-mixed-5",
+   "level": "INTERMEDIATE",
+   "place": "MIXED",
+   "equipment": "Gym equipment · Dumbbells and a band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 43,
+   "maxMinutes": 52
+  },
+  {
+   "id": "intermediate-mixed-6",
+   "level": "INTERMEDIATE",
+   "place": "MIXED",
+   "equipment": "Gym equipment · Dumbbells and a band",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 42,
+   "maxMinutes": 52
+  },
+  {
+   "id": "expert-gym-5",
+   "level": "EXPERT",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 53,
+   "maxMinutes": 61
+  },
+  {
+   "id": "expert-gym-6",
+   "level": "EXPERT",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 51,
+   "maxMinutes": 61
+  },
+  {
+   "id": "expert-gym-7",
+   "level": "EXPERT",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "dayCount": 7,
+   "minMinutes": 22,
+   "maxMinutes": 61
+  },
+  {
+   "id": "expert-home-5",
+   "level": "EXPERT",
+   "place": "HOME",
+   "equipment": "Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 50,
+   "maxMinutes": 60
+  },
+  {
+   "id": "expert-home-6",
+   "level": "EXPERT",
+   "place": "HOME",
+   "equipment": "Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 50,
+   "maxMinutes": 55
+  },
+  {
+   "id": "expert-home-7",
+   "level": "EXPERT",
+   "place": "HOME",
+   "equipment": "Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "dayCount": 7,
+   "minMinutes": 22,
+   "maxMinutes": 55
+  },
+  {
+   "id": "expert-mixed-5",
+   "level": "EXPERT",
+   "place": "MIXED",
+   "equipment": "Gym equipment · Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    5,
+    6
+   ],
+   "dayCount": 5,
+   "minMinutes": 50,
+   "maxMinutes": 61
+  },
+  {
+   "id": "expert-mixed-6",
+   "level": "EXPERT",
+   "place": "MIXED",
+   "equipment": "Gym equipment · Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "dayCount": 6,
+   "minMinutes": 50,
+   "maxMinutes": 61
+  },
+  {
+   "id": "expert-mixed-7",
+   "level": "EXPERT",
+   "place": "MIXED",
+   "equipment": "Gym equipment · Dumbbells, a band and a pull-up bar",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "dayCount": 7,
+   "minMinutes": 22,
+   "maxMinutes": 61
+  }
+ ],
+ "details": {
+  "beginner-gym-3": {
+   "id": "beginner-gym-3",
+   "level": "BEGINNER",
+   "place": "GYM",
+   "equipment": "Gym equipment",
+   "weekdays": [
+    1,
+    3,
+    5
+   ],
+   "dayCount": 3,
+   "minMinutes": 44,
+   "maxMinutes": 47,
+   "days": [
+    {
+     "name": "Full body A",
+     "place": "GYM",
+     "minutes": 44,
+     "items": [
+      {
+       "id": "6768be78-31b6-4abd-bacc-e1ac620ef570:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6768be78-31b6-4abd-bacc-e1ac620ef570",
+        "name": "Dumbbell Goblet Squat",
+        "equipment": "Dumbbell",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "6-10",
+       "targetWeight": 0,
+       "restSeconds": 120,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9",
+        "name": "Barbell Bench Press",
+        "equipment": "Barbell",
+        "target": "Pectorals",
+        "bodyPart": "Chest",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae",
+        "name": "Cable Seated Row",
+        "equipment": "Cable",
+        "target": "Upper Back",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "884391a5-abae-4d04-839a-463738cb8911:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 75,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "884391a5-abae-4d04-839a-463738cb8911",
+        "name": "Lever Lying Leg Curl",
+        "equipment": "Leverage Machine",
+        "target": "Hamstrings",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61",
+        "name": "Dead Bug",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Full body B",
+     "place": "GYM",
+     "minutes": 47,
+     "items": [
+      {
+       "id": "ff18df2a-19bd-4f35-86ee-0673db296078:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "5-8",
+       "targetWeight": 0,
+       "restSeconds": 150,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "ff18df2a-19bd-4f35-86ee-0673db296078",
+        "name": "Barbell Deadlift",
+        "equipment": "Barbell",
+        "target": "Spinal Erectors",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "e8a71a99-fe25-5857-863d-e2254c3f8567:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "e8a71a99-fe25-5857-863d-e2254c3f8567",
+        "name": "Lever Seated Shoulder Press",
+        "equipment": "Leverage Machine",
+        "target": "Delts",
+        "bodyPart": "Shoulders",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "22fd5368-782f-45e6-a281-bc9f3f423137:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "22fd5368-782f-45e6-a281-bc9f3f423137",
+        "name": "Cable Bar Lateral Pulldown",
+        "equipment": "Cable",
+        "target": "Lats",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "0a6f7d36-6ca1-523f-ba50-5129bb374b69:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "0a6f7d36-6ca1-523f-ba50-5129bb374b69",
+        "name": "Sled 45 Degree Leg Press",
+        "equipment": "Sled Machine",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c",
+        "name": "Reverse Crunch",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Full body A",
+     "place": "GYM",
+     "minutes": 44,
+     "items": [
+      {
+       "id": "6768be78-31b6-4abd-bacc-e1ac620ef570:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6768be78-31b6-4abd-bacc-e1ac620ef570",
+        "name": "Dumbbell Goblet Squat",
+        "equipment": "Dumbbell",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "6-10",
+       "targetWeight": 0,
+       "restSeconds": 120,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9",
+        "name": "Barbell Bench Press",
+        "equipment": "Barbell",
+        "target": "Pectorals",
+        "bodyPart": "Chest",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae",
+        "name": "Cable Seated Row",
+        "equipment": "Cable",
+        "target": "Upper Back",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "884391a5-abae-4d04-839a-463738cb8911:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 75,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "884391a5-abae-4d04-839a-463738cb8911",
+        "name": "Lever Lying Leg Curl",
+        "equipment": "Leverage Machine",
+        "target": "Hamstrings",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61",
+        "name": "Dead Bug",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "beginner-mixed-3": {
+   "id": "beginner-mixed-3",
+   "level": "BEGINNER",
+   "place": "MIXED",
+   "equipment": "Gym equipment · A resistance band",
+   "weekdays": [
+    1,
+    3,
+    5
+   ],
+   "dayCount": 3,
+   "minMinutes": 40,
+   "maxMinutes": 47,
+   "days": [
+    {
+     "name": "Full body A",
+     "place": "GYM",
+     "minutes": 44,
+     "items": [
+      {
+       "id": "6768be78-31b6-4abd-bacc-e1ac620ef570:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6768be78-31b6-4abd-bacc-e1ac620ef570",
+        "name": "Dumbbell Goblet Squat",
+        "equipment": "Dumbbell",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "6-10",
+       "targetWeight": 0,
+       "restSeconds": 120,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 6,
+          "repsMax": 10,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "89467ad0-eb67-4707-bd67-15dd1e5865e9",
+        "name": "Barbell Bench Press",
+        "equipment": "Barbell",
+        "target": "Pectorals",
+        "bodyPart": "Chest",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "f7383d88-fea9-4f53-be8e-22c88aebc8ae",
+        "name": "Cable Seated Row",
+        "equipment": "Cable",
+        "target": "Upper Back",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "884391a5-abae-4d04-839a-463738cb8911:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 75,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "884391a5-abae-4d04-839a-463738cb8911",
+        "name": "Lever Lying Leg Curl",
+        "equipment": "Leverage Machine",
+        "target": "Hamstrings",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "1f3001eb-d51c-4ff8-95b2-72c31a6eea61",
+        "name": "Dead Bug",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Full body B",
+     "place": "HOME",
+     "minutes": 40,
+     "items": [
+      {
+       "id": "f29b7d4a-17bf-50dd-af03-da47e5058db8:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "f29b7d4a-17bf-50dd-af03-da47e5058db8",
+        "name": "Side Lunge",
+        "equipment": "Body Weight",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "bodyweight_reps"
+       }
+      },
+      {
+       "id": "db61b4cb-5857-42e6-9042-e7d9ff1ff99d:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "5-12",
+       "targetWeight": 0,
+       "restSeconds": 75,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 5,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 5,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 5,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "db61b4cb-5857-42e6-9042-e7d9ff1ff99d",
+        "name": "Push-up",
+        "equipment": "Body Weight",
+        "target": "Pectorals",
+        "bodyPart": "Chest",
+        "exerciseType": "bodyweight_reps"
+       }
+      },
+      {
+       "id": "62bf6544-67a2-41ec-9817-47ee6f13d798:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "62bf6544-67a2-41ec-9817-47ee6f13d798",
+        "name": "Band Kneeling One Arm Pulldown",
+        "equipment": "Band",
+        "target": "Lats",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "d17b6f06-d3b0-41d0-8ce3-3aec0c5d4ad4:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "d17b6f06-d3b0-41d0-8ce3-3aec0c5d4ad4",
+        "name": "Band Straight Back Stiff Leg Deadlift",
+        "equipment": "Band",
+        "target": "Glutes",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c",
+        "name": "Reverse Crunch",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Full body B",
+     "place": "GYM",
+     "minutes": 47,
+     "items": [
+      {
+       "id": "ff18df2a-19bd-4f35-86ee-0673db296078:0",
+       "orderIndex": 0,
+       "targetSets": 3,
+       "targetReps": "5-8",
+       "targetWeight": 0,
+       "restSeconds": 150,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 5,
+          "repsMax": 8,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "ff18df2a-19bd-4f35-86ee-0673db296078",
+        "name": "Barbell Deadlift",
+        "equipment": "Barbell",
+        "target": "Spinal Erectors",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "e8a71a99-fe25-5857-863d-e2254c3f8567:1",
+       "orderIndex": 1,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "e8a71a99-fe25-5857-863d-e2254c3f8567",
+        "name": "Lever Seated Shoulder Press",
+        "equipment": "Leverage Machine",
+        "target": "Delts",
+        "bodyPart": "Shoulders",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "22fd5368-782f-45e6-a281-bc9f3f423137:2",
+       "orderIndex": 2,
+       "targetSets": 3,
+       "targetReps": "8-12",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "22fd5368-782f-45e6-a281-bc9f3f423137",
+        "name": "Cable Bar Lateral Pulldown",
+        "equipment": "Cable",
+        "target": "Lats",
+        "bodyPart": "Back",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "0a6f7d36-6ca1-523f-ba50-5129bb374b69:3",
+       "orderIndex": 3,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 90,
+       "setTargets": {
+        "weightBasis": "establish_starting_load",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "0a6f7d36-6ca1-523f-ba50-5129bb374b69",
+        "name": "Sled 45 Degree Leg Press",
+        "equipment": "Sled Machine",
+        "target": "Quadriceps",
+        "bodyPart": "Upper Legs",
+        "exerciseType": "weight_reps"
+       }
+      },
+      {
+       "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c:4",
+       "orderIndex": 4,
+       "targetSets": 3,
+       "targetReps": "10-15",
+       "targetWeight": 0,
+       "restSeconds": 60,
+       "setTargets": {
+        "weightBasis": "bodyweight",
+        "sets": [
+         {
+          "setNumber": 1,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 2,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         },
+         {
+          "setNumber": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "weightKg": null
+         }
+        ]
+       },
+       "workout": {
+        "id": "6f695de6-adf7-4c2c-9f37-ec5aa2aac78c",
+        "name": "Reverse Crunch",
+        "equipment": "Body Weight",
+        "target": "Abdominals",
+        "bodyPart": "Waist",
+        "exerciseType": "bodyweight_reps"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

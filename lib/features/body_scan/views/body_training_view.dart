@@ -28,6 +28,7 @@ import '../../train/views/exercise_detail_view.dart';
 import '../models/training_map_models.dart';
 import 'widgets/anatomical_training_map.dart';
 import 'widgets/weekly_muscle_coverage.dart';
+import '../../subscription/pro_access.dart';
 
 String _dayLabel(BuildContext context, String day) {
   const days = [
@@ -848,6 +849,7 @@ class _MuscleDetailState extends State<_MuscleDetail> {
 
   Future<void> _save(int value) async {
     if (_saving) return;
+    if (!await ensurePro(context, ProFeature.recovery) || !mounted) return;
     setState(() {
       _saving = true;
       _error = null;

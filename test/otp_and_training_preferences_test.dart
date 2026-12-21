@@ -142,17 +142,15 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
     }
-    await tester.scrollUntilVisible(find.text('Choose each day'), 300,
+    await tester.scrollUntilVisible(find.text('Quick focus'), 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Choose each day'), findsOneWidget);
+    expect(find.text('Quick focus'), findsOneWidget);
     // Custom days appear once, in their editable muscle list.
-    expect(find.text('Monday'), findsOneWidget);
-    expect(find.text('Wednesday'), findsOneWidget);
+    expect(find.text('Mon'), findsOneWidget);
+    expect(find.text('Wed'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Build my plan'));
-    await tester.tap(find.text('Build my plan'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(continued, true);
     expect((await OnboardingDraft.load()).customTrainingSplit['MONDAY'],
         ['biceps', 'triceps']);

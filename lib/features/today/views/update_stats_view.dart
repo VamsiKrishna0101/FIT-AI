@@ -19,6 +19,7 @@ import '../../progress/components/progress_photos.dart';
 import '../../wellness/models/sleep_edit_window.dart';
 import '../../wellness/views/daily_check_in_sheet.dart';
 import '../repositories/today_repository.dart';
+import '../../subscription/pro_access.dart';
 
 class UpdateStatsView extends StatefulWidget {
   final DateTime date;
@@ -152,6 +153,10 @@ class _UpdateStatsViewState extends State<UpdateStatsView> {
     }
   }
 
+  Future<void> _openPro(ProFeature feature, Widget Function() page) async {
+    if (await ensurePro(context, feature) && mounted) await _open(page);
+  }
+
   Future<bool> _logWater(int ml) async {
     final saved = await NutritionRepository.shared.logWater(ml);
     if (saved) _homeChanged = true;
@@ -252,7 +257,7 @@ class _UpdateStatsViewState extends State<UpdateStatsView> {
                                                 _home != null &&
                                                 canEditSleepDate(
                                                     widget.date, _now)
-                                            ? () => _open(() =>
+                                            ? () => _openPro(ProFeature.recovery, () =>
                                                 DailyCheckInSheet(
                                                     date: widget.date,
                                                     entry: _home?.sleepLog,
@@ -289,7 +294,7 @@ class _UpdateStatsViewState extends State<UpdateStatsView> {
                                                 'Water entries can be added for today.')
                                             : '',
                                         onTap: !_preview && _today && !_busy
-                                            ? () => _open(() => HydrationView(
+                                            ? () => _openPro(ProFeature.food, () => HydrationView(
                                                 date: widget.date,
                                                 logWater: _logWater,
                                                 initialConsumedMl: _home

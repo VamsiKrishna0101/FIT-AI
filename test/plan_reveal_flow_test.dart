@@ -117,18 +117,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(
         tester
-            .widget<Opacity>(find.byKey(const ValueKey('welcome-goal-1')))
-            .opacity,
-        lessThan(1));
-    expect(
-        tester
             .widget<LiquidChromeButton>(find.byType(LiquidChromeButton))
             .onPressed,
         isNotNull);
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Choose Peach Mochi'), findsOneWidget);
     expect(find.text('WORKOUT PREVIEW'), findsNothing);
     expect(find.textContaining('14-day trial'), findsNothing);
-    await tester.tap(find.text('Get started'));
+    await tester.tap(find.byKey(const ValueKey('mochi-pick-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mochi-name-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('welcome-get-started')));
     await tester.pumpAndSettle();
     expect(find.byType(GoalSelectionView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -142,14 +141,7 @@ void main() {
     await model.initialize();
     await tester.pumpWidget(app(OnboardingView(controller: model)));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 2; i++) {
-      expect(
-          tester
-              .widget<Opacity>(find.byKey(ValueKey('welcome-goal-$i')))
-              .opacity,
-          1);
-    }
-    expect(find.byKey(const ValueKey('welcome-get-started')).hitTestable(),
+    expect(find.byKey(const ValueKey('mochi-pick-continue')).hitTestable(),
         findsOneWidget);
     await capture(tester, 'welcome-entry');
     await tester.pumpWidget(const SizedBox());

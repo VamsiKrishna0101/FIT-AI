@@ -177,7 +177,7 @@ const termsOfUse = LegalDocument(
     ]),
     LegalSection('Subscriptions & Billing', [
       LegalBlock.p(
-          'Setcraft offers optional auto-renewing subscriptions ("Setcraft Premium").'),
+          'Setcraft offers optional auto-renewing subscriptions ("Setcraft Pro").'),
       LegalBlock.bullet(
           'Billing: monthly or annually, as selected at purchase.'),
       LegalBlock.bullet(

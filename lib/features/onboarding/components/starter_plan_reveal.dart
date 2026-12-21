@@ -12,8 +12,13 @@ class StarterPlanReveal extends StatelessWidget {
   final Map<String, dynamic> preview;
   final Map<String, dynamic>? profile;
   final bool locked;
+  final bool allowExerciseNavigation;
   const StarterPlanReveal(
-      {super.key, required this.preview, this.profile, this.locked = true});
+      {super.key,
+      required this.preview,
+      this.profile,
+      this.locked = true,
+      this.allowExerciseNavigation = true});
   String _day(BuildContext context, Map day) {
     final date = DateTime.tryParse(day['date']?.toString() ?? '');
     return date == null
@@ -72,7 +77,7 @@ class StarterPlanReveal extends StatelessWidget {
         child: InkWell(
           key: ValueKey('starter-exercise-${exercise.id}'),
           borderRadius: BorderRadius.circular(22),
-          onTap: exercise.id.isEmpty
+          onTap: !allowExerciseNavigation || exercise.id.isEmpty
               ? null
               : () => Navigator.of(context).push(AppPageRoute<void>(
                   page: ExerciseDetailView(
@@ -100,14 +105,36 @@ class StarterPlanReveal extends StatelessWidget {
                             fontSize: 12,
                             height: 1.4,
                             color: FitnessTheme.muted)),
+                    if (sample['restSeconds'] != null) ...[
+                      const SizedBox(height: 4),
+                      FitnessText('Rest: {seconds} sec',
+                          values: {'seconds': sample['restSeconds']},
+                          style: const TextStyle(fontSize: 12, color: FitnessTheme.muted)),
+                    ],
                   ])),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right_rounded,
-                  size: 20, color: FitnessTheme.muted),
+              if (allowExerciseNavigation) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right_rounded,
+                    size: 20, color: FitnessTheme.muted),
+              ],
             ]),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _dayEntry(BuildContext context, Map day) {
+    final exercises =
+        (day['exercises'] as List? ?? []).whereType<Map>().toList();
+    if (exercises.isEmpty) return _row(context, day);
+    return ExpansionTile(
+      key: ValueKey('starter-expand-${day['date']}'),
+      tilePadding: EdgeInsets.zero,
+      title: _row(context, day),
+      children: [
+        for (final exercise in exercises) _exercise(context, exercise)
+      ],
     );
   }
 
@@ -178,33 +205,37 @@ class StarterPlanReveal extends StatelessWidget {
               color: const Color(0xFF171719),
               borderRadius: BorderRadius.circular(22)),
           child: Column(children: [
-            for (final day in training.take(3)) _row(context, day)
+            for (final day in locked ? training.take(3) : days)
+              _dayEntry(context, day)
           ])),
-      Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-              key: const ValueKey('starter-full-week'),
-              onPressed: () => showModalBottomSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  useSafeArea: true,
-                  isScrollControlled: true,
-                  backgroundColor: const Color(0xFF171719),
-                  builder: (context) => ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(context).height * .8),
-                      child: ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                          children: [
-                            const FitnessText('Your recommended week',
-                                style: TextStyle(
-                                    fontSize: 22, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 16),
-                            for (final day in days) _row(context, day),
-                          ]))),
-              child: const FitnessText('View full week',
-                  style: TextStyle(fontSize: 12, color: FitnessTheme.silver)))),
+      if (locked)
+        Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+                key: const ValueKey('starter-full-week'),
+                onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    useSafeArea: true,
+                    isScrollControlled: true,
+                    backgroundColor: const Color(0xFF171719),
+                    builder: (context) => ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight: MediaQuery.sizeOf(context).height * .8),
+                        child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                            children: [
+                              const FitnessText('Your recommended week',
+                                  style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 16),
+                              for (final day in days) _dayEntry(context, day),
+                            ]))),
+                child: const FitnessText('View full week',
+                    style:
+                        TextStyle(fontSize: 12, color: FitnessTheme.silver)))),
     ]);
   }
 }

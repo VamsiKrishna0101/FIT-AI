@@ -238,6 +238,16 @@ void main() {
     expect(find.text('Saved routines'), findsNothing);
     await tester.tap(find.text('Add exercise'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-chest')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('add-exercise-fly')), 200,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const ValueKey('exercise-scroll')),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-exercise-fly')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm-exercise-selection')));
@@ -332,8 +342,20 @@ void main() {
         ),
         scale: 1.8));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-chest')));
+    await tester.pumpAndSettle();
     final add = find.byKey(const ValueKey('add-exercise-fly'));
-    await tester.ensureVisible(add);
+    await tester.scrollUntilVisible(add, 200,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const ValueKey('exercise-scroll')),
+                matching: find.byType(Scrollable))
+            .first);
+    final scroll = tester
+        .widget<CustomScrollView>(find.byKey(const ValueKey('exercise-scroll')))
+        .controller!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
     await tester.tap(add);
     await tester.pumpAndSettle();
     final confirm = find.byKey(const ValueKey('confirm-exercise-selection'));

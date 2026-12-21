@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../../core/components/liquid_chrome_button.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/navigation/onboarding_page_route.dart';
 import '../../../core/theme/ds_motion.dart';
 import '../../../core/theme/fitness_theme.dart';
-import '../../../core/localization/fitness_text.dart';
 import '../../auth/views/auth_view.dart';
 import '../components/onboarding_scaffold.dart';
-import '../components/welcome_training_intro.dart';
-import '../components/welcome_coach_stage.dart';
+import '../../mochi/mochi_intro_flow.dart';
 import '../viewmodels/onboarding_controller.dart';
 import '../viewmodels/onboarding_viewmodel.dart';
 import '../../../core/branding/setcraft_brand.dart';
 import 'onboarding_journey.dart';
 
-/// Mochi greets the user on a clean canvas, above one promise and one action.
+/// The first screen: the user picks and names their Mochi, then Mochi says
+/// hello and leads into the plan questions.
 class OnboardingView extends StatefulWidget {
   final OnboardingController? controller;
   const OnboardingView({super.key, this.controller});
@@ -68,78 +66,33 @@ class _OnboardingViewState extends State<OnboardingView> {
         child: Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-          child: LayoutBuilder(builder: (context, constraints) {
-        final compact = constraints.maxHeight < 700 ||
-            MediaQuery.textScalerOf(context).scale(16) > 20;
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: IntrinsicHeight(
-                child: Center(
-                    child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 488),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(children: [
-                        const SetcraftWordmark(),
-                        const Spacer(),
-                        TextButton(
-                            key: const ValueKey('onboarding-language'),
-                            onPressed:
-                                !_viewModel.ready ? null : _chooseLanguage,
-                            style: TextButton.styleFrom(
-                                foregroundColor: const Color(0xFFCCCCD0),
-                                minimumSize: const Size(44, 44)),
-                            child: Text(language.nativeName,
-                                style: const TextStyle(fontSize: 11))),
-                      ]),
-                      const Spacer(),
-                      Center(
-                          child: WelcomeCoachStage(size: compact ? 104 : 160)),
-                      const Spacer(),
-                      SizedBox(height: compact ? 16 : 28),
-                      WelcomeTrainingIntro(compact: compact),
-                      SizedBox(height: compact ? 22 : 30),
-                      LiquidChromeButton(
-                          key: const ValueKey('welcome-get-started'),
-                          title: 'Get started',
-                          loadingTitle: 'Continuing…',
-                          solid: true,
-                          pill: true,
-                          showArrow: false,
-                          height: 54,
-                          textStyle: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: .1),
-                          isLoading: _saving || !_viewModel.ready,
-                          onPressed:
-                              _saving || !_viewModel.ready ? null : _continue),
-                      const SizedBox(height: 14),
-                      TextButton(
-                          key: const ValueKey('welcome-sign-in'),
-                          onPressed: _saving
-                              ? null
-                              : () => OnboardingPageRoute<void>(
-                                      page: const AuthView(initialSignIn: true))
-                                  .open(context),
-                          style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFA0A0AA),
-                              minimumSize: const Size(48, 48)),
-                          child: const FitnessText('Log in',
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  fontStyle: FontStyle.italic))),
-                    ]),
-              ),
-            ))),
-          ),
-        );
-      })),
+          child: Center(
+              child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 488),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          // Mochi comes first: pick a flavour, name it, then Mochi says hello
+          // and the plan questions start.
+          child: MochiIntroFlow(
+              busy: _saving || !_viewModel.ready,
+              onDone: _continue,
+              onLogIn: () => OnboardingPageRoute<void>(
+                      page: const AuthView(initialSignIn: true))
+                  .open(context),
+              topBar: Row(children: [
+                const SetcraftWordmark(),
+                const Spacer(),
+                TextButton(
+                    key: const ValueKey('onboarding-language'),
+                    onPressed: !_viewModel.ready ? null : _chooseLanguage,
+                    style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFCCCCD0),
+                        minimumSize: const Size(44, 44)),
+                    child: Text(language.nativeName,
+                        style: const TextStyle(fontSize: 11))),
+              ])),
+        ),
+      ))),
     ));
   }
 

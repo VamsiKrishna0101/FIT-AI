@@ -11,11 +11,15 @@ import '../components/training_widgets.dart';
 import '../components/routine_exercise_card.dart';
 import '../components/saved_routine_tile.dart';
 import 'create_workout_view.dart';
+import 'guides_view.dart';
+import '../components/guide_widgets.dart';
+import '../models/workout_guide.dart';
 import '../../../core/components/fitness_form.dart';
 import '../../../core/theme/fitness_theme.dart';
 import '../models/training_session.dart';
 import '../models/workout_exercise_models.dart';
 import '../repositories/training_repository.dart';
+import '../../subscription/pro_access.dart';
 
 class SavedRoutinesView extends StatefulWidget {
   final TrainingDay initial;
@@ -67,8 +71,27 @@ class _SavedRoutinesViewState extends State<SavedRoutinesView> {
     }
   }
 
+  Future<void> _openGuide(WorkoutGuide guide) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final changed = await Navigator.of(context).push<bool>(AppPageRoute<bool>(
+          page: GuideDetailView(guide: guide, active: guide)));
+      if (changed == true) {
+        final day =
+            await TrainingRepository.shared.load(_day.date, refresh: true);
+        if (mounted) setState(() => _day = day);
+      }
+    } catch (_) {
+      // Keep the last confirmed list when offline.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _create() async {
     if (_busy) return;
+    if (!await ensurePro(context, ProFeature.routines) || !mounted) return;
     setState(() => _busy = true);
     try {
       final day = await Navigator.of(context).push(
@@ -103,7 +126,14 @@ class _SavedRoutinesViewState extends State<SavedRoutinesView> {
             child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
                 children: [
-                  if (_day.routines.isEmpty)
+                  if (_day.guide case final guide?)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: GuideCard(
+                            key: const ValueKey('my-workouts-guide'),
+                            active: guide,
+                            onTap: _busy ? null : () => _openGuide(guide))),
+                  if (_day.routines.isEmpty && _day.guide == null)
                     Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 40),
@@ -305,6 +335,7 @@ class _RoutineDetailViewState extends State<RoutineDetailView> {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (!await ensurePro(context, ProFeature.routines) || !mounted) return;
     _confirming = true;
     try {
       // Confirm before saving or applying, so cancellation has no side effects.

@@ -1,7 +1,7 @@
 name: setcraft
 description: "Setcraft Pro-Grade AI Fitness & Biometric Intelligence Engine"
 publish_to: "none"
-version: 1.0.2+3
+version: 1.1.0+4
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -47,6 +47,7 @@ dependencies:
   google_sign_in: 7.2.0
   flutter_local_notifications: 22.3.3
   timezone: ^0.11.2
+  rive: 0.13.20
 
 dev_dependencies:
   flutter_test:
@@ -81,6 +82,8 @@ flutter:
     - assets/branding/setcraft-welcome-training-v2.png
     - assets/branding/trial-bin.png
     - assets/onboarding_images/
+    - assets/mochi/
+    - assets/mochi/try_on/
     - assets/onboarding_bodies/
     - assets/exercise_anatomy/
     - assets/anatomy/LICENSE

@@ -301,6 +301,12 @@ class TodayPlanItemModel {
       RegExp(r'body ?weight|^none$', caseSensitive: false)
           .hasMatch(exercise.equipment.replaceAll(RegExp(r'[_-]'), ' ').trim());
 
+  /// Bands have no weight in kg, so they are logged by reps like body weight.
+  String get noLoadLabel =>
+      RegExp(r'\bband\b', caseSensitive: false).hasMatch(exercise.equipment)
+          ? 'Resistance band'
+          : 'Bodyweight';
+
   TodayPlanItemModel copyWith({
     String? id,
     String? dayOfWeek,
@@ -401,7 +407,7 @@ class TodayPlanItemModel {
         ? (targetWeight > 0 ? targetWeight : null)
         : target['weightKg'] as num?;
     final load = setTargets?['weightBasis'] == 'bodyweight'
-        ? fitnessText(context, 'Bodyweight')
+        ? fitnessText(context, noLoadLabel)
         : weight == null
             ? fitnessText(context, 'Choose a comfortable load')
             : '${weight.toDouble() == weight.roundToDouble() ? weight.toInt().toString() : weight.toString()} kg';

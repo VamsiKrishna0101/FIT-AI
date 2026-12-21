@@ -3,14 +3,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/localization/fitness_copy.dart';
 import '../../../../core/localization/fitness_text.dart';
-import '../../../../core/theme/ds_motion.dart';
 import '../../../../core/theme/fitness_theme.dart';
 import '../../../../core/components/app_date_filter.dart';
 import '../../models/body_map_models.dart';
 import 'anatomical_training_map.dart';
 import 'body_controls.dart';
 import 'body_calendar.dart';
-import 'body_muscle_details_sheet.dart';
+import '../body_muscle_view.dart';
 import '../../../tour/mochi_tour.dart';
 
 class BodyMapPalette {
@@ -116,26 +115,14 @@ class _BodyMuscleMapCardState extends State<BodyMuscleMapCard> {
 
   Future<void> _details(String id) async {
     final region = widget.data?.regions.where((r) => r.id == id).firstOrNull;
-    final selection = await showModalBottomSheet<BodyExerciseSelection>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: false,
-        backgroundColor: const Color(0xFF14171A),
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            side: BorderSide(color: Color(0x18FFFFFF), width: .7)),
-        clipBehavior: Clip.antiAlias,
-        sheetAnimationStyle: DSMotion.sheetStyle(context),
-        constraints: BoxConstraints(
-            maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * .88),
-        builder: (_) => BodyMuscleDetailsSheet(
-            id: id,
-            region: region,
-            trained: _trained,
-            accent: region == null ? FitnessTheme.silver : _color(region),
-            period: _period,
-            workouts: widget.data?.workouts ?? []));
+    final selection = await Navigator.of(context).push<BodyExerciseSelection>(
+        CupertinoPageRoute(
+            builder: (_) => BodyMuscleView(
+                id: id,
+                region: region,
+                period: _period,
+                planned: !_trained,
+                workouts: widget.data?.workouts ?? [])));
     if (selection != null && mounted) {
       final onSelection = widget.onExerciseSelection;
       if (onSelection != null) {

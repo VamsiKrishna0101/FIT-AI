@@ -6,7 +6,7 @@ class Endpoints {
   );
   static final String baseUrl = _configuredBaseUrl.isNotEmpty
       ? _configuredBaseUrl
-      : 'https://api.setcraft.fit';
+      : 'https://a101-2401-4900-8fce-de75-e080-473b-e842-2ced.ngrok-free.app';
 
   // Auth
   static const String sendOtp = '/api/auth/send-otp';
@@ -32,6 +32,7 @@ class Endpoints {
   // Workout
   static const String workouts = '/api/workout';
   static const String workoutExercises = '/api/workout/exercises';
+  static const String workoutExerciseMuscles = '/api/workout/exercises/muscles';
   static String workoutExerciseDetail(String id) =>
       '/api/workout/exercises/$id';
   static String userWorkouts(String day) => '/api/workout/me/$day';

@@ -29,6 +29,7 @@ import '../../subscription/subscription_view.dart';
 import '../../subscription/subscription_service.dart';
 import '../../rating/services/rate_app_service.dart';
 import '../../tour/mochi_tour.dart';
+import '../../subscription/pro_access.dart';
 
 class MainDashboardScaffold extends StatefulWidget {
   final int initialIndex;
@@ -174,15 +175,18 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
         break;
       case 'PLAN_READY':
       case 'PLAN_AVAILABLE':
+        if (!await ensurePro(context, ProFeature.plan) || !mounted) break;
         _openRoute(WeeklyPlanView(initialPlanId: data['targetId']));
         break;
       case 'CHECK_IN':
+        if (!await ensurePro(context, ProFeature.recovery) || !mounted) break;
         await Navigator.of(context).push(AppPageRoute<void>(
             page: SleepEntryView(
                 initialDate: DateTime.tryParse(data['date'] ?? ''))));
         TodayRepository.shared.invalidate();
         break;
       case 'MEAL':
+        if (!await ensurePro(context, ProFeature.food) || !mounted) break;
         _openRoute(FoodLibraryView(
             initialDate: DateTime.tryParse(data['date'] ?? ''),
             initialMealType: data['targetId'] ?? 'LUNCH',

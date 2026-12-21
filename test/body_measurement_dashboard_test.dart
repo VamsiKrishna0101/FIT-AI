@@ -286,8 +286,8 @@ void main() {
     expect(find.text('Last trained'), findsNothing);
     expect(find.byType(ExpansionTile), findsNothing);
     expect(find.text('Exercises performed'), findsNothing);
-    expect(find.text('Bench press'), findsOneWidget);
-    await tester.tap(find.byTooltip('Close'));
+    expect(find.text('Bench press'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('body-muscle-back')));
     await tester.pumpAndSettle();
     await tester
         .ensureVisible(find.byKey(const ValueKey('body-measurement-waistCm')));
@@ -477,9 +477,11 @@ void main() {
             find.byKey(const ValueKey('body-front-map')))
         .onSelected('chest');
     await tester.pumpAndSettle();
-    await capture('body-muscle-details-refined');
-    await tester.tap(find.byTooltip('Close'));
+    expect(find.byKey(const ValueKey('body-muscle-view')), findsOneWidget);
+    await capture('body-muscle-screen-refined');
+    await tester.tap(find.byKey(const ValueKey('body-muscle-back')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('body-muscle-view')), findsNothing);
     await tester
         .ensureVisible(find.byKey(const ValueKey('body-update-measurements')));
     await tester.pumpAndSettle();
@@ -555,7 +557,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Exercises performed'), findsNothing);
     // expect(find.text('Completed'), findsNothing);
-    await tester.tap(find.text('Bench press'));
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('body-muscle-history-bench')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('body-muscle-history-bench')));
     await tester.pumpAndSettle();
     expect(opened, 'bench');
     expect(tester.takeException(), isNull);

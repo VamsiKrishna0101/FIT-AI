@@ -252,7 +252,7 @@ void main() {
       await tester.pumpWidget(_app(ProfileView(
           repository: _SettingsRepository(), subscriptionService: membership)));
       await tester.pumpAndSettle();
-      await _tapVisible(tester, find.text('Setcraft Premium'));
+      await _tapVisible(tester, find.text('Setcraft Pro'));
       // App Review 3.1.2(c): an account that is already subscribed must still
       // see what each plan includes and costs.
       expect(find.byType(SubscriptionView), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
     await tester.pumpWidget(_app(ProfileView(
         repository: _SettingsRepository(), subscriptionService: membership)));
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.text('Setcraft Premium'));
+    await _tapVisible(tester, find.text('Setcraft Pro'));
     expect(membership.paywalls, 0);
     expect(membership.management, 0);
     // The membership screen opens and keeps checkout disabled.

@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../components/exercise_library_parts.dart';
 import '../../../core/components/premium_surface.dart';
 import '../../../core/localization/fitness_copy.dart';
 import '../../../core/localization/language_manager.dart';
@@ -583,11 +584,13 @@ class _ExerciseDetailViewState extends State<ExerciseDetailView> {
                           style: FilledButton.styleFrom(
                               backgroundColor: DSColors.silver,
                               foregroundColor: DSColors.bg,
+                              disabledBackgroundColor:
+                                  _busy ? DSColors.silver : null,
                               minimumSize: const Size.fromHeight(50),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16))),
                           child: _busy
-                              ? const CupertinoActivityIndicator()
+                              ? SavingLabel(copy('Adding…'))
                               : Text(copy(widget.addLabel),
                                   style: const TextStyle(fontSize: 14)),
                         ),

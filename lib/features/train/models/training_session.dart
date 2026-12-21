@@ -1,4 +1,7 @@
+import 'package:flutter/widgets.dart';
+import '../../../core/localization/fitness_copy.dart';
 import 'workout_exercise_models.dart';
+import 'workout_guide.dart';
 
 class TrainingDay {
   final Map<String, dynamic> json;
@@ -6,6 +9,10 @@ class TrainingDay {
 
   String get date => json['date'] as String;
   String get name => json['name'] as String? ?? 'Workout';
+
+  /// Guide days have our own names, so only those are translated.
+  String displayName(BuildContext context) =>
+      json['guideDay'] == true ? fitnessText(context, name) : name;
   String? get planId => json['planId'] as String?;
   bool get hasPlan => planId != null;
   bool get restDay => json['restDay'] == true;
@@ -26,6 +33,9 @@ class TrainingDay {
   List<Map<String, dynamic>> get week => (json['week'] as List? ?? [])
       .map((row) => (row as Map).cast<String, dynamic>())
       .toList();
+  WorkoutGuide? get guide => json['guide'] is Map
+      ? WorkoutGuide(Map<String, dynamic>.from(json['guide'] as Map))
+      : null;
   List<Map<String, dynamic>> get routines => (json['routines'] as List? ?? [])
       .map((row) => (row as Map).cast<String, dynamic>())
       .toList();

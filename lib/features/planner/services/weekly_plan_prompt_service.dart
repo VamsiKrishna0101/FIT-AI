@@ -6,6 +6,7 @@ import '../../train/models/training_session.dart';
 import '../../train/repositories/training_repository.dart';
 import '../repositories/weekly_plan_repository.dart';
 import '../views/weekly_plan_prompt_sheet.dart';
+import '../../subscription/pro_access.dart';
 
 class WeeklyPlanPromptService {
   WeeklyPlanPromptService._();
@@ -16,7 +17,8 @@ class WeeklyPlanPromptService {
   bool _showingPrompt = false;
 
   Future<bool> maybePromptOnAppOpen(BuildContext context) async {
-    if (!_canPresent(context)) return false;
+    // Weekly plans are Pro: free members are never prompted to make one.
+    if (proLocked() || !_canPresent(context)) return false;
     final state = await _loadState();
     if (state == null || state.pendingRun != null || !_canPresent(context)) {
       return false;
@@ -50,7 +52,7 @@ class WeeklyPlanPromptService {
     BuildContext context, {
     required String completedDate,
   }) async {
-    if (!_canPresent(context)) return false;
+    if (proLocked() || !_canPresent(context)) return false;
     final state = await _loadState();
     if (state == null || state.pendingRun != null || !_canPresent(context)) {
       return false;

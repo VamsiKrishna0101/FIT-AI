@@ -1,7 +1,8 @@
 import 'package:setcraft/features/onboarding/views/schedule_location_view.dart';
 import 'package:setcraft/features/onboarding/views/lifestyle_nutrition_limitations_view.dart';
 import 'package:setcraft/features/onboarding/components/coach_mascot.dart';
-import 'package:setcraft/features/onboarding/components/welcome_coach_stage.dart';
+import 'package:setcraft/features/mochi/mochi_flavour.dart';
+import 'package:setcraft/features/mochi/mochi_intro_flow.dart';
 import 'package:setcraft/features/onboarding/components/onboarding_progress_bar.dart';
 import 'package:setcraft/features/onboarding/components/biometric_ruler_card.dart';
 import 'package:setcraft/features/onboarding/views/training_preferences_view.dart';
@@ -264,20 +265,40 @@ void main() {
     c.dispose();
   });
 
-  testWidgets(
-      'Welcome greets with Mochi, its promise and the Get started action',
+  testWidgets('First screen: pick a Mochi flavour, name it, then Mochi says hello',
       (tester) async {
     phone(tester);
     final c = await model();
     await tester.pumpWidget(app(OnboardingView(controller: c)));
     await tester.pumpAndSettle();
-    expect(find.byType(WelcomeCoachStage), findsOneWidget);
-    expect(find.byType(CoachHero), findsOneWidget);
-    expect(find.text("Hi! I'm Mochi, your AI coach"), findsOneWidget);
-    expect(find.text('Your plan, built around you.'), findsOneWidget);
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.byType(MochiIntroFlow), findsOneWidget);
+    expect(find.text('Pick your Mochi'), findsOneWidget);
+    expect(find.text('Choose Peach Mochi'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('mochi-flavour-mango')));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose Mango Mochi'), findsOneWidget);
+    expect(find.text('Beast Mochi'), findsOneWidget);
+    await capture(tester, 'mochi-pick-mango');
+    await tester.tap(find.byKey(const ValueKey('mochi-pick-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('What should we call your Mochi?'), findsOneWidget);
+    await capture(tester, 'mochi-name');
+    await tester.enterText(
+        find.byKey(const ValueKey('mochi-name-field')), '  Biscuit ');
+    await tester.tap(find.byKey(const ValueKey('mochi-name-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text("Hi! I'm Biscuit 👋"), findsOneWidget);
+    expect(find.byType(CoachHero), findsOneWidget);
+    expect(MochiProfile.flavour.value, MochiFlavour.mango);
+    expect(MochiProfile.name.value, 'Biscuit');
+    await capture(tester, 'mochi-hello');
+    await tester.tap(find.byKey(const ValueKey('mochi-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('What should we call your Mochi?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+    MochiProfile.flavour.value = MochiFlavour.peach;
+    MochiProfile.name.value = MochiProfile.defaultName;
     c.dispose();
   });
 
@@ -320,19 +341,19 @@ void main() {
           scale: spec.scale, locale: spec.locale));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(WelcomeCoachStage), findsOneWidget);
+      expect(find.byType(MochiIntroFlow), findsOneWidget);
       if (spec.scale == 1) {
         expect(
             tester
-                .getRect(find.byKey(const ValueKey('welcome-get-started')))
+                .getRect(find.byKey(const ValueKey('mochi-pick-continue')))
                 .bottom,
             lessThanOrEqualTo(spec.size.height - 24));
       }
       await capture(tester, 'welcome-coach-${spec.name}');
       await tester
-          .ensureVisible(find.byKey(const ValueKey('welcome-get-started')));
+          .ensureVisible(find.byKey(const ValueKey('mochi-pick-continue')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('welcome-get-started')).hitTestable(),
+      expect(find.byKey(const ValueKey('mochi-pick-continue')).hitTestable(),
           findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       c.dispose();

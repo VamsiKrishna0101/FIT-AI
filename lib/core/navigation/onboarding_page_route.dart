@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import '../theme/ds_motion.dart';
 import '../theme/fitness_theme.dart';
-import '../components/blur_through.dart';
 
 Widget _pageFade(
-        BuildContext context, Animation<double> animation, Widget child) =>
+        BuildContext context, Animation<double> animation, Widget child,
+        {Curve curve = Curves.easeInOutCubic}) =>
     FadeTransition(
-        opacity: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
+        opacity: animation.drive(CurveTween(curve: curve)),
         child: ColoredBox(
             color: FitnessTheme.canvas, child: SizedBox.expand(child: child)));
 
@@ -113,24 +113,15 @@ class OnboardingPageRoute<T> extends AppPageRoute<T> {
     }
   }
 
-  // Long enough for the blur-through to read as one smooth dissolve.
-  static const stepTransition = Duration(milliseconds: 480);
-  static const stepReturn = Duration(milliseconds: 380);
+  // Keep the previous page painted while the next fades over it. Fading both
+  // backgrounds in separate intervals creates a dark flash between steps.
+  static const stepTransition = DSMotion.fast;
+  static const stepReturn = DSMotion.fast;
 
-  /// Steps dissolve through a soft blur: the outgoing step blurs and lifts
-  /// away while the next sharpens into place. Mochi and the bubble fly above
-  /// as heroes, so they stay crisp throughout.
   @override
   Widget pageTransition(BuildContext context, Animation<double> animation,
           Animation<double> secondaryAnimation, Widget child) =>
-      BlurThrough(
-          // The outgoing step dissolves first; the next one follows it in.
-          enter: animation,
-          exit: secondaryAnimation,
-          enterCurve: const Interval(.4, 1),
-          exitCurve: const Interval(0, .42),
-          background: FitnessTheme.canvas,
-          child: SizedBox.expand(child: child));
+      _pageFade(context, animation, child, curve: DSMotion.effects);
 
   OnboardingPageRoute(
       {required super.page,

@@ -13,6 +13,7 @@ import '../models/experience_level.dart';
 import '../viewmodels/about_you_viewmodel.dart';
 import 'schedule_location_view.dart';
 import '../../../core/theme/fitness_theme.dart';
+import '../../../core/theme/ds_motion.dart';
 import '../components/onboarding_coach.dart';
 import '../components/onboarding_motion.dart';
 
@@ -250,7 +251,9 @@ class _AboutYouExperienceViewState extends State<AboutYouExperienceView> {
                 child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: Column(children: [
-                      Opacity(
+                      AnimatedOpacity(
+                          duration: DSMotion.duration(context, DSMotion.selection),
+                          curve: DSMotion.effects,
                           opacity: selected ? 1 : .38,
                           child: SizedBox(
                               height: ((MediaQuery.sizeOf(context).width - 80) /
@@ -265,7 +268,9 @@ class _AboutYouExperienceViewState extends State<AboutYouExperienceView> {
                                   cacheWidth: 500,
                                   excludeFromSemantics: true))),
                       const SizedBox(height: 20),
-                      Container(
+                      AnimatedContainer(
+                          duration: DSMotion.duration(context, DSMotion.selection),
+                          curve: DSMotion.effects,
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           decoration: BoxDecoration(
@@ -273,12 +278,14 @@ class _AboutYouExperienceViewState extends State<AboutYouExperienceView> {
                                   ? FitnessTheme.silver
                                   : FitnessTheme.surface,
                               borderRadius: BorderRadius.circular(30)),
-                          child: FitnessText(label,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
+                          child: AnimatedDefaultTextStyle(
+                              duration: DSMotion.duration(context, DSMotion.selection),
+                              curve: DSMotion.effects,
+                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
                                   fontSize: 16,
-                                  color:
-                                      selected ? Colors.black : Colors.white))),
+                                  decoration: TextDecoration.none,
+                                  color: selected ? Colors.black : Colors.white),
+                              child: FitnessText(label, textAlign: TextAlign.center))),
                     ])))));
   }
 

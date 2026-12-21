@@ -1,3 +1,4 @@
+import 'guest_starter_plan_view.dart';
 import '../viewmodels/onboarding_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,10 +10,6 @@ import '../models/lifestyle_nutrition_models.dart';
 import '../components/onboarding_scaffold.dart';
 import '../components/nutrition_budget_controls.dart';
 import '../viewmodels/lifestyle_nutrition_viewmodel.dart';
-import '../../auth/views/auth_view.dart';
-import '../../auth/data/auth_repository.dart';
-import '../../../core/storage/secure_session_store.dart';
-import '../../../core/navigation/prepare_authenticated_home.dart';
 import '../components/onboarding_coach.dart';
 import '../components/welcome_buddies.dart';
 
@@ -280,20 +277,10 @@ class _LifestyleNutritionLimitationsViewState
         return;
       }
       await _viewModel.controller.flush();
-      final token = await SecureSessionStore.shared.accessToken;
       if (!mounted) return;
-      if (token == null || token.isEmpty) {
-        await OnboardingPageRoute<void>(
-                page: AuthView(controller: _viewModel.controller))
-            .open(context);
-      } else {
-        await AuthRepository().completeMissingProfile(_viewModel.draft);
-        _viewModel.controller.finish();
-        final destination = await prepareAuthenticatedHome();
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil<void>(
-            OnboardingPageRoute<void>(page: destination), (_) => false);
-      }
+      await OnboardingPageRoute<void>(
+              page: GuestStarterPlanView(controller: _viewModel.controller))
+          .open(context);
     } finally {
       if (mounted) setState(() => _advancing = false);
     }

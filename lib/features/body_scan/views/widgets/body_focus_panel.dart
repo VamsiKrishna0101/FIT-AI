@@ -216,7 +216,8 @@ class _BodyFocusPanelState extends State<BodyFocusPanel> {
           'Photo estimates are approximate. Photos do not measure strength or body fat.',
           style:
               TextStyle(fontSize: 12, height: 1.4, color: FitnessTheme.muted)),
-      if ((assessment.processing?['aiMs'] ?? assessment.processing?['geminiMs']) is num)
+      if ((assessment.processing?['aiMs'] ?? assessment.processing?['geminiMs'])
+          is num)
         Padding(
             padding: const EdgeInsets.only(top: 12),
             child: FitnessText(

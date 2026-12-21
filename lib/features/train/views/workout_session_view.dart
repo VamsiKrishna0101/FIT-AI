@@ -10,6 +10,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../mochi/mochi_victory_view.dart';
+import '../../mochi/mochi_repository.dart';
 import 'package:flutter/services.dart';
 import '../../../core/localization/fitness_copy.dart';
 import '../../../core/media/fit_video_surface.dart';
@@ -387,7 +389,7 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     final snapshot = WatchWorkoutSnapshot(
       sessionId: _day.session?['id']?.toString() ?? _day.date,
       date: _day.date,
-      title: _day.name,
+      title: _day.displayName(context),
       activeItemIndex: _index,
       items: _day.items.asMap().entries.map((entry) {
         final item = entry.value;
@@ -624,6 +626,9 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
       await _mutate('POST', '/finish');
       _updateRest(null);
       unawaited(HapticFeedback.mediumImpact().catchError((Object _) {}));
+      // The workout is saved: drop the spinner before the XP moment.
+      if (mounted) setState(() => _busy = false);
+      if (!wasFinished && _day.finished) await _celebrateXp();
       if (!wasFinished &&
           _day.finished &&
           _day.date == CacheScope.todayKey(_now) &&
@@ -640,6 +645,28 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Play the XP this workout earned (sent back with the finish) here,
+  /// before the photo prompt. No extra request, so it starts at once.
+  Future<void> _celebrateXp() async {
+    final mochi = MochiRepository.shared;
+    try {
+      final gained = mochi.celebration.value;
+      if (gained == null) {
+        // Finished offline or Mochi failed on the server: Today plays it
+        // once the XP arrives.
+        unawaited(mochi.refresh(force: true));
+        return;
+      }
+      if (!mounted) return;
+      await MochiVictoryView.show(context, gained,
+          stats: VictoryStats(
+              minutes: (_day.durationSeconds / 60).round(),
+              sets: _day.loggedSets,
+              volumeKg: _day.volume));
+      await mochi.markSeen();
+    } catch (_) {/* XP never blocks a saved workout. */}
   }
 
   Future<void> _offerProgressPhoto() async {
@@ -878,7 +905,7 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
                 ? copy('Workout summary')
                 : _day.name == 'Workout'
                     ? copy('Your workout')
-                    : _day.name,
+                    : _day.displayName(context),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

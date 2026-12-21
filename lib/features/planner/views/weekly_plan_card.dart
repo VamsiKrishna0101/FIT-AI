@@ -8,6 +8,7 @@ import '../../../core/theme/fitness_theme.dart';
 import '../repositories/weekly_plan_repository.dart';
 import 'weekly_plan_view.dart';
 import 'weekly_plan_generation_view.dart';
+import '../../subscription/pro_access.dart';
 
 class WeeklyPlanCard extends StatefulWidget {
   final bool isActive;
@@ -92,6 +93,7 @@ class _WeeklyPlanCardState extends State<WeeklyPlanCard>
 
   Future<void> _openPlan() async {
     if (_opening) return;
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     setState(() => _opening = true);
     try {
       await _openPlanRoute();
@@ -199,6 +201,10 @@ class _WeeklyPlanCardState extends State<WeeklyPlanCard>
                               color: FitnessTheme.muted)),
                     ])),
                 const SizedBox(width: 12),
+                if (proLocked()) ...[
+                  const ProPill(),
+                  const SizedBox(width: 8),
+                ],
                 if (_loading || _opening)
                   const CupertinoActivityIndicator(radius: 8)
                 else

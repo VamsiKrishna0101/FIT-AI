@@ -20,6 +20,7 @@ class OnboardingDraft {
   double? heightCm;
   int? age;
   int completedStep;
+  String? starterPlanToken;
 
   String? get goal => workingToward;
   set goal(String? value) => workingToward = value;
@@ -91,6 +92,7 @@ class OnboardingDraft {
     this.dietaryExclusions = const [],
     this.foodBudgetCurrency,
     this.completedStep = 1,
+    this.starterPlanToken,
   }) {
     if (workingToward == null && goal != null) {
       workingToward = goal;
@@ -133,6 +135,7 @@ class OnboardingDraft {
         'dietaryExclusions': dietaryExclusions,
         'foodBudgetCurrency': foodBudgetCurrency,
         'completedStep': completedStep,
+        'starterPlanToken': starterPlanToken,
       };
 
   factory OnboardingDraft.fromJson(Map<String, dynamic> json) {
@@ -159,6 +162,7 @@ class OnboardingDraft {
     }
 
     return OnboardingDraft(
+      starterPlanToken: json['starterPlanToken'] as String?,
       languageCode: json['languageCode'] as String? ?? 'en',
       countryCode: json['countryCode'] as String? ?? 'ZZ',
       workingToward: (json['workingToward'] ?? json['goal']) as String?,
@@ -204,9 +208,8 @@ class OnboardingDraft {
           (json['foodAllergies'] as List? ?? []).whereType<String>().toList(),
       dislikedFoods:
           (json['dislikedFoods'] as List? ?? []).whereType<String>().toList(),
-      stapleProteins: (json['stapleProteins'] as List? ?? [])
-          .whereType<String>()
-          .toList(),
+      stapleProteins:
+          (json['stapleProteins'] as List? ?? []).whereType<String>().toList(),
       stapleCarbs:
           (json['stapleCarbs'] as List? ?? []).whereType<String>().toList(),
       dietaryExclusions: (json['dietaryExclusions'] as List? ?? [])

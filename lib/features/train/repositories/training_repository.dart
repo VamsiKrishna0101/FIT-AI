@@ -9,7 +9,9 @@ import '../../../core/storage/local_cache.dart';
 import '../../../core/storage/secure_session_store.dart';
 import '../../today/repositories/today_repository.dart';
 import '../models/training_session.dart';
+import '../models/workout_guide.dart';
 import 'workout_repository.dart';
+import '../../mochi/mochi_repository.dart';
 import 'workout_offline_store.dart';
 
 class TrainingRepository {
@@ -319,6 +321,13 @@ class TrainingRepository {
                 data: data,
                 options: Options(
                     method: method, extra: {'sessionOwnerToken': token}));
+            // Finishing sends Mochi's XP back with the day.
+            final mochi = response.data is Map ? response.data['mochi'] : null;
+            if (mochi is Map) {
+              await MochiRepository.shared
+                  .acceptFromWorkout(mochi.cast<String, dynamic>())
+                  .catchError((Object _) {});
+            }
             return await _saved(date, key, response.data['data'],
                 routinesChanged: suffix.startsWith('/routines'));
           } catch (error) {
@@ -405,6 +414,38 @@ class TrainingRepository {
             options: Options(extra: {'sessionOwnerToken': token}));
         return Map<String, dynamic>.from(response.data['data'] as Map);
       });
+
+  Future<dynamic> _guideData(String suffix) async {
+    final token = await SecureSessionStore.shared.accessToken;
+    final response = await ApiClient.shared.client.get(
+        path(suffix, CacheScope.todayKey()),
+        options: Options(extra: {'sessionOwnerToken': token}));
+    return response.data['data'];
+  }
+
+  Future<List<WorkoutGuide>> guides() async =>
+      (await _guideData('/guides') as List)
+          .map((row) => WorkoutGuide(Map<String, dynamic>.from(row as Map)))
+          .toList();
+
+  Future<WorkoutGuide> guide(String id) async => WorkoutGuide(
+      Map<String, dynamic>.from(await _guideData('/guides/$id') as Map));
+
+  Future<void> addGuide(String id, List<int> weekdays) =>
+      _changeGuide('POST', '/guides/$id', {'weekdays': weekdays});
+  Future<void> removeGuide() => _changeGuide('DELETE', '/guide');
+
+  /// A guide fills every week ahead, so other saved days are out of date.
+  Future<void> _changeGuide(String method, String suffix,
+      [Map<String, dynamic>? data]) async {
+    final today = CacheScope.todayKey();
+    final day = await mutate(today, method, suffix, data: data);
+    final key = await _key(today);
+    _memory.removeWhere((other, _) => other != key);
+    await LocalCache.shared.removeByPrefix(
+        '${CacheScope.userPrefix}${await CacheScope.userId()}_training_v3_');
+    await LocalCache.shared.saveEntry(key, day.json);
+  }
 
   final _restWrites = <String, Future<void>>{};
 

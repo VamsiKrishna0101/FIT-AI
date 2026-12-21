@@ -25,6 +25,7 @@ import '../repositories/progress_repository.dart';
 import 'progress_detail_view.dart';
 import 'progress_exercises_view.dart';
 import '../../tour/mochi_tour.dart';
+import '../../subscription/pro_access.dart';
 
 class ProgressOverviewView extends StatefulWidget {
   final bool isActive;
@@ -229,9 +230,13 @@ class _ProgressOverviewViewState extends State<ProgressOverviewView>
     if (mounted) setState(() => _pins = pins);
   }
 
-  void _plan(String id) => Navigator.of(context).push(AppPageRoute(
-      builder: (_) => WeeklyPlanView(
-          repository: widget.planRepository, initialPlanId: id)));
+  Future<void> _plan(String id) async {
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
+    await Navigator.of(context).push(AppPageRoute<void>(
+        builder: (_) => WeeklyPlanView(
+            repository: widget.planRepository, initialPlanId: id)));
+  }
+
   Future<void> _plans() async {
     final plan = await Navigator.of(context).push<Map<String, dynamic>>(
         AppPageRoute(

@@ -17,6 +17,7 @@ import 'features/onboarding/views/onboarding_view.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'core/branding/app_startup.dart';
 import 'core/branding/setcraft_brand.dart';
+import 'features/mochi/mochi_flavour.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,8 @@ Future<Widget> _initializeHome() async {
   await initializeDateFormatting();
   // Initialize localization engine from cache.
   await LanguageManager.shared.init();
+  // The user's own Mochi flavour and name, shown everywhere Mochi appears.
+  await MochiProfile.load();
 
   // Check persisted auth session token from secure hardware storage
   final token = await SecureSessionStore.shared.accessToken;

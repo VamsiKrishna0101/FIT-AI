@@ -10,10 +10,14 @@ class PlanParticleOrb extends StatefulWidget {
   final int percent;
   final VoidCallback? onComplete;
   final bool animating;
+  final Duration stepDuration;
+  final double stepAmount;
   const PlanParticleOrb(
       {super.key,
       required this.percent,
       this.animating = true,
+      this.stepDuration = const Duration(milliseconds: 24),
+      this.stepAmount = 1,
       this.onComplete});
   @override
   State<PlanParticleOrb> createState() => _PlanParticleOrbState();
@@ -86,12 +90,12 @@ class _PlanParticleOrbState extends State<PlanParticleOrb>
       complete();
       return;
     }
-    _counter = Timer.periodic(const Duration(milliseconds: 24), (timer) {
+    _counter = Timer.periodic(widget.stepDuration, (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      _progress.value = math.min(target, _progress.value + 1);
+      _progress.value = math.min(target, _progress.value + widget.stepAmount);
       if (_progress.value >= target) {
         timer.cancel();
         complete();

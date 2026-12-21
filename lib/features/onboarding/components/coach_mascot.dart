@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds_motion.dart';
+import '../../mochi/mochi_flavour.dart';
 import 'onboarding_coach.dart';
 
 enum CoachMood { listening, thinking, cheer, sleepy }
@@ -21,7 +22,8 @@ abstract final class CoachType {
           color: color);
 }
 
-/// Mochi: a squishy coral jelly coach with big sparkly eyes and rosy cheeks.
+/// Mochi: a squishy gumdrop coach with a glowing Pearl Aura edge, drawn in
+/// the flavour the user picked (or [flavour] when given).
 /// It breathes, blinks and glances around, hops when the user chooses
 /// something, thinks while a plan is built and cheers when it is ready.
 class CoachMascot extends StatefulWidget {
@@ -30,11 +32,15 @@ class CoachMascot extends StatefulWidget {
 
   /// Mochi waves and opens its mouth while "speaking".
   final bool talking;
+
+  /// Draws this flavour instead of the user's own Mochi (the picker uses it).
+  final MochiFlavour? flavour;
   const CoachMascot(
       {super.key,
       this.size = 64,
       this.mood = CoachMood.listening,
-      this.talking = false});
+      this.talking = false,
+      this.flavour});
 
   @override
   State<CoachMascot> createState() => _CoachMascotState();
@@ -61,8 +67,8 @@ class _CoachMascotState extends State<CoachMascot>
     _watchEntrance();
   }
 
-  /// Mochi arrives on a new screen mid-jump (see [CoachHero]); land with a
-  /// jelly wobble once the page has finished entering.
+  /// Mochi arrives on a new screen mid-jump (see [CoachHero]); it drops down
+  /// the rest of its hop once the page has finished entering.
   void _watchEntrance() {
     final entrance = ModalRoute.of(context)?.animation;
     if (entrance == _entrance) return;
@@ -118,12 +124,15 @@ class _CoachMascotState extends State<CoachMascot>
       child: RepaintBoundary(
           child: SizedBox.square(
               dimension: widget.size,
-              child: CustomPaint(
-                  painter: _RepPainter(
-                      idle: _idle,
-                      hop: _hop,
-                      mood: widget.mood,
-                      talking: widget.talking)))));
+              child: ValueListenableBuilder<MochiFlavour>(
+                  valueListenable: MochiProfile.flavour,
+                  builder: (context, own, _) => CustomPaint(
+                      painter: _RepPainter(
+                          idle: _idle,
+                          hop: _hop,
+                          mood: widget.mood,
+                          talking: widget.talking,
+                          flavour: widget.flavour ?? own))))));
 }
 
 /// Keeps Mochi on screen between onboarding steps. Like a chat avatar, Mochi
@@ -169,17 +178,10 @@ class _CoachGlide extends StatelessWidget {
             animation: animation,
             builder: (context, child) {
               final v = animation.value;
-              // A soft hop along the way and a gentle squash on arrival.
+              // A soft hop along the way. Mochi keeps its firm shape.
               final hop = math.sin(v * math.pi);
-              final squash =
-                  v > .82 ? math.sin((v - .82) / .18 * math.pi) * .1 : 0.0;
               return Transform.translate(
-                  offset: Offset(0, -hop * size * .22),
-                  child: Transform.scale(
-                      scaleX: 1 + squash,
-                      scaleY: 1 - squash,
-                      alignment: Alignment.bottomCenter,
-                      child: child));
+                  offset: Offset(0, -hop * size * .22), child: child);
             },
             child: CoachMascot(size: size, mood: CoachMood.cheer));
       });
@@ -189,16 +191,16 @@ class _RepPainter extends CustomPainter {
   final Animation<double> idle, hop;
   final CoachMood mood;
   final bool talking;
+  final MochiFlavour flavour;
   _RepPainter(
       {required this.idle,
       required this.hop,
       required this.mood,
-      required this.talking})
+      required this.talking,
+      required this.flavour})
       : super(repaint: Listenable.merge([idle, hop]));
 
-  static const _ink = Color(0xFF2A1420);
-  static const _blush = Color(0xFFFF7E9A);
-  static const _feet = Color(0xFFEB5F55);
+  Color get _ink => flavour.ink;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -210,15 +212,27 @@ class _RepPainter extends CustomPainter {
     final cheering = mood == CoachMood.cheer;
     final happy = cheering || (h > 0 && h < 1);
 
-    // Hop in the first half of the reaction, land with a jelly wobble.
-    final jump = h < .5 ? math.sin(h / .5 * math.pi) : 0.0;
-    final land = h >= .5
-        ? math.sin((h - .5) / .5 * math.pi * 2) * (1 - (h - .5) / .5)
-        : 0.0;
+    // A clean hop up and back down. Mochi's shape stays fixed: no jelly
+    // wobble, squash or rippling edge.
+    final jump = h < 1 ? math.sin(h * math.pi) : 0.0;
     final bounce = cheering ? math.sin(t * math.pi * 8).abs() * .07 : 0.0;
     final lift = (wave * .02 + jump * .17 + bounce) * s;
-    // Slow breathing plus the landing squash.
-    final squash = wave * .025 + land * .12 - jump * .06;
+
+    // The Pearl Aura glow behind Mochi, in the flavour's colour.
+    canvas.drawCircle(
+        Offset(s * .5, s * .58),
+        r * 1.3,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            flavour.halo.withValues(alpha: .1),
+            flavour.rim.first.withValues(alpha: .07),
+            flavour.halo.withValues(alpha: 0),
+          ], stops: const [
+            .45,
+            .78,
+            1
+          ]).createShader(
+              Rect.fromCircle(center: Offset(s * .5, s * .58), radius: r * 1.3)));
 
     final shadowScale = 1 - (lift / s).clamp(-.1, .3);
     canvas.drawOval(
@@ -227,7 +241,7 @@ class _RepPainter extends CustomPainter {
             width: s * .52 * shadowScale,
             height: s * .07 * shadowScale),
         Paint()
-          ..color = Colors.black.withValues(alpha: .4)
+          ..color = Colors.black.withValues(alpha: .55)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .02));
 
     canvas.save();
@@ -238,7 +252,6 @@ class _RepPainter extends CustomPainter {
             : mood == CoachMood.sleepy
                 ? -.1
                 : 0));
-    canvas.scale(1 + squash, 1 - squash);
     _feetAndArms(canvas, r, t, cheering);
     _body(canvas, r, t);
     _face(canvas, r, t, happy);
@@ -254,10 +267,8 @@ class _RepPainter extends CustomPainter {
     const n = 72;
     for (var i = 0; i <= n; i++) {
       final a = i / n * math.pi * 2;
-      // A soft jelly edge that ripples slowly.
-      final ripple = 1 + .022 * math.sin(a * 3 + t * math.pi * 4);
-      var x = math.cos(a) * r * 1.04 * ripple;
-      var y = math.sin(a) * r * .94 * ripple;
+      var x = math.cos(a) * r * 1.04;
+      var y = math.sin(a) * r * .94;
       // Slightly fuller, flatter bottom like a gumdrop.
       if (y > 0) {
         x *= 1 + .08 * (y / r);
@@ -269,47 +280,177 @@ class _RepPainter extends CustomPainter {
   }
 
   void _body(Canvas canvas, double r, double t) {
+    final c = flavour.body;
+    final blob = _blob(r, t);
     final bounds = Rect.fromCircle(center: Offset.zero, radius: r * 1.1);
     canvas.drawPath(
-        _blob(r, t),
+        blob,
         Paint()
-          ..shader = const RadialGradient(
-                  center: Alignment(-.35, -.55),
-                  radius: 1.05,
-                  colors: [
-                    Color(0xFFFFD3C4),
-                    Color(0xFFFF9A84),
-                    Color(0xFFF06A5C)
-                  ],
-                  stops: [0, .5, 1])
+          ..shader = RadialGradient(
+                  center: const Alignment(-.32, -.52),
+                  radius: 1.08,
+                  colors: c,
+                  stops: const [0, .45, .85, 1])
               .createShader(bounds));
-    // Glossy highlight for a squishy, toy-like finish.
+    // Soft shade where Mochi sits, so the body feels round and heavy.
+    canvas.save();
+    canvas.clipPath(blob);
+    canvas.drawRect(
+        Rect.fromLTRB(-r * 1.3, 0, r * 1.3, r * 1.1),
+        Paint()
+          ..shader = RadialGradient(
+                  center: const Alignment(0, 1),
+                  radius: .9,
+                  colors: [c[3].withValues(alpha: .55), c[3].withValues(alpha: 0)])
+              .createShader(Rect.fromLTRB(-r * 1.3, 0, r * 1.3, r * 1.1)));
+    canvas.restore();
+    // The Pearl Aura edge.
+    canvas.drawPath(
+        blob,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * .05
+          ..shader = LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: flavour.rim)
+              .createShader(bounds));
+    // Soft sheen plus a crisp glint.
+    canvas.save();
+    canvas.translate(-r * .44, -r * .5);
+    canvas.rotate(-.42);
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: r * .6, height: r * .28),
+        Paint()
+          ..color = Colors.white.withValues(alpha: .5)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .07));
     canvas.drawOval(
         Rect.fromCenter(
-            center: Offset(-r * .42, -r * .52),
-            width: r * .42,
-            height: r * .22),
-        Paint()
-          ..color = Colors.white.withValues(alpha: .55)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .04));
-    // A little curl on top.
-    canvas.drawPath(
-        Path()
-          ..moveTo(-r * .02, -r * .84)
-          ..quadraticBezierTo(r * .02, -r * 1.12, r * .2, -r * 1.06)
-          ..quadraticBezierTo(r * .06, -r * 1.0, r * .1, -r * .84),
-        Paint()..color = const Color(0xFFFF9A84));
+            center: Offset(-r * .06, r * .04), width: r * .21, height: r * .09),
+        Paint()..color = Colors.white.withValues(alpha: .85));
+    canvas.restore();
+    _topPiece(canvas, r);
+  }
+
+  /// Peach curl, Matcha sprout, Ube star or Mango flame.
+  void _topPiece(Canvas canvas, double r) {
+    final c = flavour.body;
+    final light = Paint()
+      ..shader = LinearGradient(colors: [c[0], c[1]])
+          .createShader(Rect.fromLTRB(-r * .3, -r * 1.4, r * .4, -r * .8));
+    final stem = Paint()
+      ..color = flavour.feet[1]
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = r * .07;
+    switch (flavour) {
+      case MochiFlavour.peach:
+        canvas.drawPath(
+            Path()
+              ..moveTo(-r * .02, -r * .86)
+              ..quadraticBezierTo(r * .02, -r * 1.16, r * .24, -r * 1.1)
+              ..quadraticBezierTo(r * .08, -r * 1.04, r * .11, -r * .86)
+              ..close(),
+            light);
+      case MochiFlavour.matcha:
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -r * .86)
+              ..quadraticBezierTo(-r * .02, -r * 1.0, 0, -r * 1.1),
+            stem);
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -r * 1.06)
+              ..quadraticBezierTo(-r * .18, -r * 1.3, -r * .34, -r * 1.18)
+              ..quadraticBezierTo(-r * .2, -r * 1.0, 0, -r * 1.06)
+              ..close(),
+            light);
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -r * 1.08)
+              ..quadraticBezierTo(r * .2, -r * 1.36, r * .4, -r * 1.24)
+              ..quadraticBezierTo(r * .24, -r * 1.02, 0, -r * 1.08)
+              ..close(),
+            light);
+      case MochiFlavour.ube:
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -r * .86)
+              ..quadraticBezierTo(-r * .04, -r * 1.0, r * .04, -r * 1.12),
+            stem);
+        final star = Path();
+        const centre = Offset(0.06, -1.3);
+        for (var k = 0; k < 10; k++) {
+          final a = -math.pi / 2 + k * math.pi / 5;
+          final len = k.isEven ? r * .2 : r * .085;
+          final p = Offset(centre.dx * r, centre.dy * r) +
+              Offset(math.cos(a) * len, math.sin(a) * len);
+          k == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+        }
+        star.close();
+        canvas.drawPath(star, Paint()..color = const Color(0xFFFFE27A));
+        canvas.drawPath(
+            star,
+            Paint()
+              ..color = const Color(0xFFF4B73A)
+              ..style = PaintingStyle.stroke
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = r * .025);
+      case MochiFlavour.mango:
+        final flame = Path()
+          ..moveTo(-r * .14, -r * .84)
+          ..quadraticBezierTo(-r * .26, -r * 1.06, -r * .1, -r * 1.22)
+          ..quadraticBezierTo(-r * .1, -r * 1.08, 0, -r * 1.04)
+          ..quadraticBezierTo(-r * .04, -r * 1.24, r * .12, -r * 1.38)
+          ..quadraticBezierTo(r * .1, -r * 1.16, r * .24, -r * 1.1)
+          ..quadraticBezierTo(r * .3, -r * 1.22, r * .28, -r * 1.28)
+          ..quadraticBezierTo(r * .46, -r * 1.04, r * .2, -r * .84)
+          ..close();
+        canvas.drawPath(
+            flame,
+            Paint()
+              ..shader = const LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                    Color(0xFFFF6A3D),
+                    Color(0xFFFFB84D),
+                    Color(0xFFFFE08A)
+                  ],
+                      stops: [
+                    0,
+                    .6,
+                    1
+                  ])
+                  .createShader(Rect.fromLTRB(-r * .3, -r * 1.4, r * .5, -r * .84)));
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -r * .88)
+              ..quadraticBezierTo(-r * .07, -r * 1.0, r * .02, -r * 1.12)
+              ..quadraticBezierTo(r * .04, -r * 1.0, r * .14, -r * .98)
+              ..quadraticBezierTo(r * .16, -r * .92, r * .09, -r * .86)
+              ..close(),
+            Paint()..color = const Color(0xFFFFF2C8).withValues(alpha: .9));
+    }
   }
 
   void _feetAndArms(Canvas canvas, double r, double t, bool cheering) {
-    final feet = Paint()..color = _feet;
+    final f = flavour.feet;
+    final feet = Paint()
+      ..shader = LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: f)
+          .createShader(Rect.fromLTRB(-r, r * .76, r, r * .96));
     for (final x in [-r * .4, r * .4]) {
       canvas.drawOval(
           Rect.fromCenter(
               center: Offset(x, r * .86), width: r * .38, height: r * .2),
           feet);
+      canvas.drawOval(
+          Rect.fromCenter(
+              center: Offset(x - r * .05, r * .8), width: r * .15, height: r * .05),
+          Paint()..color = Colors.white.withValues(alpha: .25));
     }
-    final arm = Paint()..color = const Color(0xFFF7826F);
+    final arm = Paint()..color = Color.lerp(f[0], f[1], .25)!;
     for (final side in [-1.0, 1.0]) {
       final double angle;
       if (cheering) {
@@ -356,17 +497,32 @@ class _RepPainter extends CustomPainter {
       ..strokeWidth = r * width;
 
     final blush = Paint()
-      ..color = _blush.withValues(alpha: happy ? .85 : .6)
+      ..color = flavour.blush.withValues(alpha: happy ? .85 : .65)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .03);
     for (final x in [-r * .58, r * .58]) {
       canvas.drawOval(
           Rect.fromCenter(
-              center: Offset(x, r * .2), width: r * .26, height: r * .15),
+              center: Offset(x, r * .2), width: r * .3, height: r * .17),
           blush);
     }
 
-    for (final x in [-r * .3, r * .3]) {
-      final c = Offset(x, -r * .12) + gaze;
+    // Matcha rests with calm, closed eyes; Ube has big round eyes; Mango
+    // frowns with determined brows; Peach is the classic Mochi face.
+    final calm = flavour == MochiFlavour.matcha && !thinking;
+    final fierce = flavour == MochiFlavour.mango && !sleepy;
+    final eyeW = flavour == MochiFlavour.ube
+        ? .34
+        : fierce
+            ? .24
+            : .3;
+    final eyeH = flavour == MochiFlavour.ube
+        ? .44
+        : fierce
+            ? .3
+            : .4;
+
+    for (final side in [-1.0, 1.0]) {
+      final c = Offset(side * r * .3, -r * .12) + gaze;
       if (happy) {
         // Smiling, upward-curved eyes.
         canvas.drawPath(
@@ -375,21 +531,29 @@ class _RepPainter extends CustomPainter {
               ..quadraticBezierTo(
                   c.dx, c.dy - r * .16, c.dx + r * .13, c.dy + r * .05),
             line(.075));
-      } else if (sleepy || open < .25) {
+      } else if (sleepy || calm || open < .25) {
         canvas.drawPath(
             Path()
-              ..moveTo(c.dx - r * .1, c.dy)
-              ..quadraticBezierTo(c.dx, c.dy + r * .07, c.dx + r * .1, c.dy),
+              ..moveTo(c.dx - r * .12, c.dy)
+              ..quadraticBezierTo(c.dx, c.dy + r * .1, c.dx + r * .12, c.dy),
             line(.075));
       } else {
         canvas.drawOval(
-            Rect.fromCenter(center: c, width: r * .3, height: r * .4 * open),
+            Rect.fromCenter(
+                center: c, width: r * eyeW, height: r * eyeH * open),
             ink);
         // Big and small sparkle highlights.
-        canvas.drawCircle(c + Offset(-r * .055, -r * .085 * open), r * .08,
+        canvas.drawCircle(
+            c + Offset(-r * eyeW * .18, -r * eyeH * .21 * open),
+            r * eyeW * .27,
             Paint()..color = Colors.white);
-        canvas.drawCircle(c + Offset(r * .06, r * .08 * open), r * .035,
-            Paint()..color = Colors.white.withValues(alpha: .85));
+        canvas.drawCircle(c + Offset(r * eyeW * .2, r * eyeH * .2 * open),
+            r * eyeW * .12, Paint()..color = Colors.white.withValues(alpha: .85));
+      }
+      if (fierce) {
+        // Outer end high, inner end low: a determined frown.
+        canvas.drawLine(Offset(c.dx + side * r * .17, c.dy - r * .34),
+            Offset(c.dx - side * r * .1, c.dy - r * .22), line(.07));
       }
     }
 
@@ -416,6 +580,14 @@ class _RepPainter extends CustomPainter {
               center: m + Offset(0, r * .16), width: r * .2, height: r * .12),
           Paint()..color = const Color(0xFFFF6F8E));
       canvas.restore();
+    } else if (fierce) {
+      // A confident smirk.
+      canvas.drawPath(
+          Path()
+            ..moveTo(m.dx - r * .12, m.dy + r * .02)
+            ..quadraticBezierTo(
+                m.dx + r * .02, m.dy + r * .12, m.dx + r * .14, m.dy - r * .03),
+          line(.06));
     } else {
       canvas.drawPath(
           Path()
@@ -458,7 +630,7 @@ class _RepPainter extends CustomPainter {
   }
 
   void _sparkles(Canvas canvas, double s, double v) {
-    const colors = [Color(0xFFFFD166), Colors.white, Color(0xFFFF8FA3)];
+    final colors = [const Color(0xFFE9EAEE), Colors.white, flavour.accent];
     for (var i = 0; i < 5; i++) {
       final angle = -math.pi / 2 + (i - 2) * .55;
       final phase = (v * 2 + i * .17) % 1;
@@ -480,5 +652,5 @@ class _RepPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RepPainter old) =>
-      old.mood != mood || old.talking != talking;
+      old.mood != mood || old.talking != talking || old.flavour != flavour;
 }

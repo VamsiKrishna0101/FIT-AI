@@ -22,8 +22,8 @@ import '../components/coach_speech.dart';
 import '../components/onboarding_motion.dart';
 import 'training_preferences_view.dart';
 import 'equipment_selection_view.dart';
-import '../../profile/views/ai_sharing_consent.dart';
 import '../../profile/views/support_views.dart';
+import '../../subscription/pro_access.dart';
 
 class StarterOnboardingGate extends StatefulWidget {
   final Widget child;
@@ -59,7 +59,9 @@ class _StarterOnboardingGateState extends State<StarterOnboardingGate> {
     _run = data?['run'] is Map
         ? Map<String, dynamic>.from(data!['run'] as Map)
         : null;
-    _offer = StarterEntryPreparation.shouldOffer(data);
+    // "Continue free" was the answer to this plan. Pro members still get it.
+    _offer = StarterEntryPreparation.shouldOffer(data) &&
+        (data?['hasAccess'] == true || !FreeChoice.last);
     _loading = false;
   }
 
@@ -67,6 +69,7 @@ class _StarterOnboardingGateState extends State<StarterOnboardingGate> {
     final owner = await CacheScope.userId();
     try {
       final data = await _repository.current();
+      await FreeChoice.made();
       final currentOwner = await CacheScope.userId();
       if (!mounted || owner != currentOwner) return;
       setState(() => _apply(data));
@@ -103,7 +106,6 @@ class _StarterOnboardingGateState extends State<StarterOnboardingGate> {
 }
 
 class StarterPlanView extends StatefulWidget {
-  final Future<bool> Function(BuildContext) requestAiConsent;
   final StarterPlanRepository? repository;
   final SubscriptionService? subscription;
   final Map<String, dynamic>? initialRun;
@@ -117,7 +119,6 @@ class StarterPlanView extends StatefulWidget {
       this.initialRun,
       this.profileLoader,
       this.onSignOut,
-      this.requestAiConsent = continueWithPlanner,
       required this.onComplete});
   @override
   State<StarterPlanView> createState() => _StarterPlanViewState();
@@ -262,17 +263,6 @@ class _StarterPlanViewState extends State<StarterPlanView>
     if (!mounted) return;
     try {
       if (!mounted) return;
-      if (retry || widget.initialRun == null) {
-        if (!mounted) return;
-        final approved = await widget.requestAiConsent(context);
-        if (!await _sameOwner()) return;
-        if (!approved) {
-          // Declining must not leave an endless loading screen.
-          setState(() => _error =
-              'Your answers are saved. Start your plan when you are ready.');
-          return;
-        }
-      }
       var run = !retry && widget.initialRun != null
           ? widget.initialRun!
           : await _repo.start();
@@ -356,7 +346,7 @@ class _StarterPlanViewState extends State<StarterPlanView>
   }
 
   Future<void> _refreshForUnlock() async {
-    if (!await widget.requestAiConsent(context) || !await _sameOwner()) return;
+    if (!await _sameOwner()) return;
     _timer?.cancel();
     setState(() {
       _run = null;
@@ -437,6 +427,7 @@ class _StarterPlanViewState extends State<StarterPlanView>
     }
     final navigator = Navigator.of(context);
     setState(() => _membershipOpen = true);
+    var free = false;
     try {
       late final AppPageRoute<bool> route;
       route = AppPageRoute<bool>(
@@ -453,8 +444,18 @@ class _StarterPlanViewState extends State<StarterPlanView>
         onContinue: () {
           if (route.isCurrent) navigator.pop(true);
         },
+        onContinueFree: () {
+          if (!route.isCurrent) return;
+          free = true;
+          navigator.pop(false);
+        },
       ));
       final verified = await navigator.push<bool>(route);
+      if (free && await _sameOwner()) {
+        await FreeChoice.save();
+        if (mounted) widget.onComplete(null);
+        return;
+      }
       if (verified == true && await _sameOwner()) {
         if (_ready) {
           await _unlock();
@@ -736,7 +737,8 @@ class _StarterPlanViewState extends State<StarterPlanView>
                         pill: true,
                         solid: true,
                         showArrow: false,
-                        title: _building ? 'Unlock full plan' : 'View membership',
+                        title:
+                            _building ? 'Unlock full plan' : 'View membership',
                         loadingTitle: _refreshingPlan
                             ? 'Updating your plan…'
                             : 'Opening membership…',

@@ -1,3 +1,4 @@
+import 'guest_starter_plan_view.dart';
 import '../viewmodels/onboarding_controller.dart';
 import '../../../core/theme/ds_motion.dart';
 import 'package:setcraft/core/localization/fitness_copy.dart';
@@ -11,11 +12,7 @@ import '../../../core/cache/user_data_cache.dart';
 import '../../../core/storage/onboarding_draft.dart';
 import '../../../core/theme/fitness_theme.dart';
 import '../components/training_style_picker.dart';
-import '../../auth/views/auth_view.dart';
-import '../../auth/data/auth_repository.dart';
 import 'lifestyle_nutrition_limitations_view.dart';
-import '../../../core/storage/secure_session_store.dart';
-import '../../../core/navigation/prepare_authenticated_home.dart';
 import '../components/onboarding_scaffold.dart';
 import '../components/onboarding_focus_body.dart';
 import '../components/onboarding_coach.dart';
@@ -197,20 +194,10 @@ class _TrainingPreferencesViewState extends State<TrainingPreferencesView> {
           widget.onContinue!();
         } else {
           await _controller!.flush();
-          final token = await SecureSessionStore.shared.accessToken;
           if (!mounted) return;
-          if (token == null || token.isEmpty) {
-            await OnboardingPageRoute<void>(
-                    page: AuthView(controller: _controller!))
-                .open(context);
-          } else {
-            await AuthRepository().completeMissingProfile(_draft);
-            _controller!.finish();
-            final destination = await prepareAuthenticatedHome();
-            if (!mounted) return;
-            Navigator.of(context).pushAndRemoveUntil<void>(
-                OnboardingPageRoute<void>(page: destination), (_) => false);
-          }
+          await OnboardingPageRoute<void>(
+                  page: GuestStarterPlanView(controller: _controller!))
+              .open(context);
         }
       }
     } catch (_) {

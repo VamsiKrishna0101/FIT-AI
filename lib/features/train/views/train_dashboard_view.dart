@@ -23,7 +23,9 @@ import '../repositories/training_repository.dart';
 import 'exercise_detail_view.dart';
 import 'exercise_library_screen.dart';
 import 'workout_session_view.dart';
+import 'guides_view.dart';
 import 'saved_routines_view.dart';
+import '../components/guide_widgets.dart';
 import 'create_workout_view.dart';
 import '../../../core/navigation/onboarding_page_route.dart';
 import '../../planner/views/weekly_plan_card.dart';
@@ -33,6 +35,7 @@ import '../components/reschedule_workout_sheet.dart';
 import '../../../core/theme/fitness_theme.dart';
 import '../../onboarding/components/coach_mascot.dart';
 import '../../tour/mochi_tour.dart';
+import '../../subscription/pro_access.dart';
 
 class TrainView extends StatefulWidget {
   final bool standalone;
@@ -67,7 +70,7 @@ class _TrainViewState extends State<TrainView>
   String _date = CacheScope.todayKey();
   bool _reminderSnoozed = false, _snoozing = false;
   TrainingDay? _day;
-  bool _loading = true, _busy = false, _opening = false;
+  bool _loading = true, _busy = false, _opening = false, _adding = false;
   String? _error;
   int _generation = 0;
   Timer? _syncTimer;
@@ -173,7 +176,9 @@ class _TrainViewState extends State<TrainView>
       await action();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
             content: Text(copy(TrainingRepository.errorMessage(
                 error, 'Could not save. Please try again.')))));
       }
@@ -202,13 +207,57 @@ class _TrainViewState extends State<TrainView>
           exercise: exercise,
         ));
     if (input == null || !mounted) return;
-    await _action(() => _repo.mutate(_date, replace == null ? 'POST' : 'PUT',
-            replace == null ? '/items' : '/items/${replace.id}',
-            data: {
-              ...input,
-              'workoutId': exercise.id,
-            }));
+    final messenger = ScaffoldMessenger.of(context);
+    final name = exercise.name;
+    var saved = false;
+    // A clear, visible saving state: the add can take a few seconds.
+    setState(() => _adding = true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(_savingBar(copy('Adding {name}…', values: {'name': name})));
+    await _action(() async {
+      final day = await _repo.mutate(
+          _date,
+          replace == null ? 'POST' : 'PUT',
+          replace == null ? '/items' : '/items/${replace.id}',
+          data: {
+            ...input,
+            'workoutId': exercise.id,
+          });
+      saved = true;
+      return day;
+    });
+    if (!mounted) return;
+    setState(() => _adding = false);
+    if (saved) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(copy('{name} added', values: {'name': name}))));
+    }
   }
+
+  SnackBar _savingBar(String text) => SnackBar(
+        duration: const Duration(seconds: 40),
+        backgroundColor: DSColors.silver,
+        content: Row(children: [
+          const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.2, color: Colors.black)),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600))),
+        ]),
+      );
 
   Future<void> _start() async {
     if (_day?.started != true && _date != CacheScope.todayKey()) return;
@@ -227,6 +276,7 @@ class _TrainViewState extends State<TrainView>
 
   Future<void> _openGeneratePlan() async {
     if (_busy || _opening) return;
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     setState(() => _opening = true);
     try {
       final route = AppPageRoute<void>(
@@ -261,8 +311,15 @@ class _TrainViewState extends State<TrainView>
     }
   }
 
+  Future<void> _setRestDay(bool rest) async {
+    if (!await ensurePro(context, ProFeature.schedule) || !mounted) return;
+    await _action(
+        () => _repo.mutate(_date, 'PATCH', '/day', data: {'restDay': rest}));
+  }
+
   Future<void> _restToday() async {
     if (_busy || _opening) return;
+    if (!await ensurePro(context, ProFeature.schedule) || !mounted) return;
     setState(() => _opening = true);
     try {
       final changed = await showModalBottomSheet<bool>(
@@ -282,6 +339,7 @@ class _TrainViewState extends State<TrainView>
   Future<void> _saveRoutine() async {
     final day = _day;
     if (_busy || _opening || day == null || day.items.isEmpty) return;
+    if (!await ensurePro(context, ProFeature.routines) || !mounted) return;
     setState(() => _opening = true);
     try {
       final route = AppPageRoute<TrainingDay>(
@@ -304,6 +362,7 @@ class _TrainViewState extends State<TrainView>
       await _myWorkouts();
       return;
     }
+    if (!await ensurePro(context, ProFeature.routines) || !mounted) return;
     await _action(() async {
       final saved = await _repo.saveWorkout(day.date, day: day);
       if (mounted) {
@@ -317,6 +376,7 @@ class _TrainViewState extends State<TrainView>
   Future<void> _renameWorkout() async {
     final day = _day;
     if (_busy || _opening || day == null || day.finished) return;
+    if (!await ensurePro(context, ProFeature.schedule) || !mounted) return;
     setState(() => _opening = true);
     String? name;
     try {
@@ -358,6 +418,26 @@ class _TrainViewState extends State<TrainView>
     ids[next] = item.id;
     await _action(
         () => _repo.mutate(_date, 'PUT', '/order', data: {'itemIds': ids}));
+  }
+
+  bool _guidesFirst(TrainingDay day) =>
+      proLocked() && day.guide == null && day.items.isEmpty;
+
+  Widget _guideCard(TrainingDay day) => GuideCard(
+      key: const ValueKey('train-guides'),
+      active: day.guide,
+      onTap: _busy || _opening ? null : _guides);
+
+  Future<void> _guides() async {
+    if (_busy || _opening) return;
+    setState(() => _opening = true);
+    try {
+      final changed = await Navigator.of(context).push<bool>(
+          AppPageRoute<bool>(page: GuidesView(active: _day?.guide)));
+      if (mounted && changed == true) await _load(refresh: true);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
   }
 
   Future<void> _myWorkouts() async {
@@ -473,6 +553,11 @@ class _TrainViewState extends State<TrainView>
                           child: _sessionCard(day))
                     else
                       _editorSummary(day),
+                    // An empty day is when a free member needs a guide most.
+                    if (!widget.editOnly && _guidesFirst(day)) ...[
+                      const SizedBox(height: 10),
+                      _guideCard(day),
+                    ],
                     const SizedBox(height: 22),
                     _section('Exercises',
                         actionLabel: widget.editOnly
@@ -504,18 +589,19 @@ class _TrainViewState extends State<TrainView>
                             if (!day.finished) ...[
                               const SizedBox(height: 12),
                               TrainingButton(
-                                  label: !day.hasPlan && _planGenerating
+                                  label: _adding
+                                      ? 'Adding…'
+                                      : !_ownPlan(day) && _planGenerating
                                       ? 'Generating your plan…'
-                                      : (day.hasPlan || _hasPlan)
+                                      : _ownPlan(day)
                                           ? 'Add exercise'
                                           : 'Generate plan',
                                   onPressed: _busy
                                       ? null
-                                      : (!day.hasPlan &&
-                                              (_planGenerating || !_hasPlan))
+                                      : !_ownPlan(day)
                                           ? _openGeneratePlan
                                           : _add),
-                              if (!day.hasPlan && !_hasPlan) ...[
+                              if (!_ownPlan(day) && !_planGenerating) ...[
                                 const SizedBox(height: 8),
                                 TextButton(
                                     onPressed: _busy ? null : _add,
@@ -550,6 +636,12 @@ class _TrainViewState extends State<TrainView>
                               ]))),
                     if (!widget.editOnly) ...[
                       const SizedBox(height: 22),
+                      // Pro members get plans made for them instead.
+                      if (!_guidesFirst(day) &&
+                          (proLocked() || day.guide != null)) ...[
+                        _guideCard(day),
+                        const SizedBox(height: 10),
+                      ],
                       MochiTourTarget(
                           id: MochiTourIds.trainWeeklyPlan,
                           child: WeeklyPlanCard(
@@ -597,12 +689,11 @@ class _TrainViewState extends State<TrainView>
         (
           'rest',
           'Set as rest day',
-          () => _action(() =>
-              _repo.mutate(_date, 'PATCH', '/day', data: {'restDay': true}))
+          () => _setRestDay(true)
         ),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(day.name,
+      Text(day.displayName(context),
           style: const TextStyle(
               fontSize: 23, fontWeight: FontWeight.w500, letterSpacing: -.65)),
       if (day.finished) ...[
@@ -809,20 +900,25 @@ class _TrainViewState extends State<TrainView>
     _load();
   }
 
+  /// Nothing to generate first. Free members build their own workouts, so
+  /// they get "Add exercise" instead of a locked button.
+  bool _ownPlan(TrainingDay day) =>
+      day.hasPlan || proLocked() || (_hasPlan && !_planGenerating);
+
   Widget _sessionCard(TrainingDay day) {
-    final hasPlan = day.hasPlan || _hasPlan;
-    final generating = !day.hasPlan && _planGenerating;
+    final hasPlan = _ownPlan(day);
+    final generating = !hasPlan && _planGenerating;
     final missed = day.date.compareTo(CacheScope.todayKey()) < 0 &&
         !day.started &&
         !day.restDay &&
         day.items.isNotEmpty;
     final title = day.name != 'Workout'
-        ? day.name
+        ? day.displayName(context)
         : copy(day.finished
             ? 'Workout complete'
             : day.restDay
                 ? 'Recover & recharge'
-                : (!hasPlan && day.items.isEmpty)
+                : (!hasPlan && !generating && day.items.isEmpty)
                     ? 'No plan generated'
                     : 'Your workout');
     final label = day.finished
@@ -848,8 +944,8 @@ class _TrainViewState extends State<TrainView>
             ? () => Navigator.of(context).push(AppPageRoute<void>(
                 builder: (_) => WorkoutSessionView(initial: day)))
             : day.restDay
-                ? () => _action(() => _repo
-                    .mutate(_date, 'PATCH', '/day', data: {'restDay': false}))
+                // Adding an exercise also ends the rest day, and it is free.
+                ? (proLocked() ? _add : () => _setRestDay(false))
                 : day.items.isEmpty
                     ? (generating || !hasPlan ? _openGeneratePlan : _add)
                     : missed

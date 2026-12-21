@@ -5,6 +5,7 @@ import '../../features/onboarding/data/discovery_repository.dart';
 import '../../features/onboarding/data/starter_plan_repository.dart';
 import '../../features/onboarding/views/onboarding_view.dart';
 import '../../features/onboarding/views/starter_plan_view.dart';
+import '../../features/subscription/pro_access.dart';
 import '../../features/subscription/subscription_gate.dart';
 import '../../features/subscription/subscription_service.dart';
 import '../../features/today/views/today_view.dart';
@@ -55,11 +56,13 @@ Future<Widget> prepareAuthenticatedHome({
   await Future.wait([
     loadStarter(),
     service.prepareAccountEntry().then((value) => subscription = value),
+    FreeChoice.made(),
   ]);
   await ensureOwner();
 
   DiscoveryPreparation? survey;
-  if (StarterEntryPreparation.shouldOffer(starterData)) {
+  if (StarterEntryPreparation.shouldOffer(starterData) &&
+      (starterData?['hasAccess'] == true || !FreeChoice.last)) {
     survey = await discovery.prepareAccountEntry();
     if (survey.owner != owner) {
       throw const AuthFlowException(

@@ -6,6 +6,8 @@ import '../../../core/theme/ds_colors.dart';
 import '../../../core/theme/ds_motion.dart';
 import '../../onboarding/components/coach_mascot.dart';
 import '../../onboarding/components/coach_speech.dart';
+import '../../mochi/mochi_repository.dart';
+import '../../mochi/mochi_visuals.dart';
 import '../models/training_session.dart';
 import '../models/workout_exercise_models.dart';
 import 'exercise_thumbnail.dart';
@@ -26,10 +28,8 @@ class WorkoutComparison {
 
   /// Compares each exercise logged today with its previous session, using
   /// [previous] (the per-exercise "last time" lookup the session already uses).
-  static Future<WorkoutComparison?> of(
-      TrainingDay day,
-      Future<Map<String, dynamic>> Function(String exerciseId)
-          previous) async {
+  static Future<WorkoutComparison?> of(TrainingDay day,
+      Future<Map<String, dynamic>> Function(String exerciseId) previous) async {
     double today = 0, before = 0;
     int todayReps = 0, beforeReps = 0;
     var compared = 0;
@@ -53,7 +53,9 @@ class WorkoutComparison {
       beforeReps += sets.fold<int>(0, (sum, l) => sum + reps(l).toInt());
     }
     if (compared == 0) {
-      return day.loggedSets > 0 ? const WorkoutComparison(firstTime: true) : null;
+      return day.loggedSets > 0
+          ? const WorkoutComparison(firstTime: true)
+          : null;
     }
     return WorkoutComparison(
         volumeGain: today - before, repsGain: todayReps - beforeReps);
@@ -76,22 +78,43 @@ class WorkoutCompletionSummary extends StatelessWidget {
       this.comparison,
       required this.onRetry});
 
-  static (String, Map<String, Object>) _cheer(
-      WorkoutComparison? result, String Function(double) kg) {
-    if (result == null) {
-      return ("Workout done! That's how progress is made", const {});
+  /// Mochi's line. A real gain over last time wins; otherwise a line is
+  /// picked from a small pool, fixed per workout so it never flickers.
+  static (String, Map<String, Object>) cheer(
+      WorkoutComparison? result, TrainingDay day, String Function(double) kg) {
+    final values = <String, Object>{
+      'sets': day.loggedSets,
+      'reps': day.loggedReps,
+      'min': (day.durationSeconds / 60).ceil(),
+    };
+    if (result != null && !result.firstTime) {
+      if (result.volumeGain >= 1) {
+        return (
+          "+{amount} kg more than last time. You're getting stronger",
+          {'amount': kg(result.volumeGain)}
+        );
+      }
+      if (result.volumeGain.abs() < 1 && result.repsGain > 0) {
+        return (
+          '{count} more reps than last time. Keep climbing',
+          {'count': result.repsGain}
+        );
+      }
     }
-    if (result.firstTime) return ('First one logged. Great start ✅', const {});
-    if (result.volumeGain >= 1) {
-      return (
-        '+{amount} kg more than last time 💪',
-        {'amount': kg(result.volumeGain)}
-      );
-    }
-    if (result.volumeGain.abs() < 1 && result.repsGain > 0) {
-      return ('{count} more reps than last time 💪', {'count': result.repsGain});
-    }
-    return ("Workout done! That's how progress is made", const {});
+    const firstLines = [
+      'New baseline set. Next time, we beat it',
+      '{sets} sets in the bag. This is where it starts',
+      'Day one of the glow up. I saw every rep',
+    ];
+    const lines = [
+      '{sets} sets, {reps} reps. You showed up and it shows',
+      'Another one done. Stronger than yesterday',
+      "Workout locked in. I'm so proud of you",
+      '{min} minutes of pure work. Main character energy',
+    ];
+    final pool = result?.firstTime == true ? firstLines : lines;
+    final seed = day.date.codeUnits.fold<int>(day.loggedSets, (a, b) => a + b);
+    return (pool[seed % pool.length], values);
   }
 
   @override
@@ -135,166 +158,242 @@ class WorkoutCompletionSummary extends StatelessWidget {
             : day.loadedSets == 0
                 ? 'Bodyweight session'
                 : null;
+    final best = _BestSet.of(day);
     return ListView(
       key: const ValueKey('workout-summary-scroll'),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        // Mochi celebrates a session that actually logged work, and says how
-        // much more it was than last time when the comparison arrives.
-        if (day.loggedSets > 0) ...[
-          FutureBuilder<WorkoutComparison?>(
-              future: comparison,
-              builder: (context, snapshot) {
-                final (line, values) = _cheer(snapshot.data,
-                    (value) => NumberFormat.decimalPattern(locale)
-                        .format(value.round()));
-                return CoachSpeech(
-                    key: const ValueKey('workout-summary-coach'),
-                    hero: false,
-                    mood: CoachMood.cheer,
-                    mascotSize: 56,
-                    text: line,
-                    values: values);
-              }),
-          const SizedBox(height: 14),
-        ],
-        TrainingSurface(
+        // The trophy card: what you did, with Mochi cheering on top.
+        Container(
           key: const ValueKey('workout-summary-overview'),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 10,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                  decoration: BoxDecoration(
-                    color:
-                        day.pendingSync ? DSColors.bgRaised : DSColors.silver,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(
-                        day.pendingSync
-                            ? CupertinoIcons.arrow_up_circle
-                            : CupertinoIcons.check_mark,
-                        size: 12,
-                        color: day.pendingSync ? DSColors.silver : DSColors.bg),
-                    const SizedBox(width: 5),
-                    Flexible(
-                        child: Text(
-                      copy(day.pendingSync
-                          ? 'Workout saved on this phone'
-                          : 'Workout complete'),
-                      style: TextStyle(
-                          fontSize: 11,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              day.pendingSync ? DSColors.silver : DSColors.bg),
-                    )),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0x66FFFFFF),
+                  Color(0x14FFFFFF),
+                  Color(0x40FFFFFF)
+                ]),
+          ),
+          padding: const EdgeInsets.all(1.2),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(25),
+              gradient: const RadialGradient(
+                  center: Alignment(0, -1.1),
+                  radius: 1.3,
+                  colors: [
+                    Color(0xFF2B2B2F),
+                    Color(0xFF121214),
+                    Color(0xFF0A0A0B)
+                  ],
+                  stops: [
+                    0,
+                    .55,
+                    1
                   ]),
-                ),
-                Text(
-                    date == null
-                        ? day.date
-                        : DateFormat.yMMMEd(locale).format(date),
-                    style: const TextStyle(
-                        fontSize: 11, color: DSColors.muted, height: 1.4)),
-              ],
             ),
-            const SizedBox(height: 18),
-            Semantics(
-                header: true,
-                child: Text(
-                  day.name == 'Workout' ? copy('Your workout') : day.name,
-                  style: const TextStyle(
-                      fontSize: 23,
-                      height: 1.2,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -.65),
-                )),
-            const SizedBox(height: 20),
-            LayoutBuilder(builder: (context, bounds) {
-              final columns = MediaQuery.textScalerOf(context).scale(14) > 21 ||
-                      bounds.maxWidth < 250
-                  ? 1
-                  : 2;
-              final width = (bounds.maxWidth - (columns - 1) * 10) / columns;
-              return Wrap(spacing: 10, runSpacing: 10, children: [
-                for (var i = 0; i < stats.length; i++)
-                  SizedBox(
-                      width: width,
-                      child: _SummaryMetric(
-                        key: ValueKey('workout-summary-stat-$i'),
-                        label: stats[i].$1,
-                        value: stats[i].$2,
-                        icon: stats[i].$3,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Flexible(
+                        flex: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: day.pendingSync
+                                ? DSColors.bgRaised
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(
+                                day.pendingSync
+                                    ? CupertinoIcons.arrow_up_circle
+                                    : CupertinoIcons.check_mark,
+                                size: 11,
+                                color: day.pendingSync
+                                    ? DSColors.silver
+                                    : DSColors.bg),
+                            const SizedBox(width: 5),
+                            Flexible(
+                                child: Text(
+                              copy(day.pendingSync
+                                  ? 'Workout saved on this phone'
+                                  : 'Workout complete'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.3,
+                                  letterSpacing: -.1,
+                                  fontWeight: FontWeight.w600,
+                                  color: day.pendingSync
+                                      ? DSColors.silver
+                                      : DSColors.bg),
+                            )),
+                          ]),
+                        )),
+                    const SizedBox(width: 10),
+                    const Spacer(),
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                          date == null
+                              ? day.date
+                              : DateFormat.MMMEd(locale).format(date),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              color: DSColors.muted,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  Semantics(
+                      header: true,
+                      child: Text(
+                        day.name == 'Workout'
+                            ? copy('Your workout')
+                            : day.displayName(context),
+                        style: const TextStyle(
+                            fontSize: 28,
+                            height: 1.05,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.6),
                       )),
-              ]);
-            }),
-            if (note != null) ...[
-              const SizedBox(height: 16),
-              Text(copy(note),
-                  style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: day.missingLoadSets > 0
-                          ? DSColors.silver
-                          : DSColors.muted)),
-            ],
-          ]),
+                  if (day.loggedSets > 0) ...[
+                    const SizedBox(height: 14),
+                    FutureBuilder<WorkoutComparison?>(
+                        future: comparison,
+                        builder: (context, snapshot) {
+                          final (line, values) = cheer(
+                              snapshot.data,
+                              day,
+                              (value) => NumberFormat.decimalPattern(locale)
+                                  .format(value.round()));
+                          return CoachSpeech(
+                              key: const ValueKey('workout-summary-coach'),
+                              hero: false,
+                              mood: CoachMood.cheer,
+                              mascotSize: 60,
+                              text: line,
+                              values: values);
+                        }),
+                  ],
+                  const SizedBox(height: 16),
+                  LayoutBuilder(builder: (context, bounds) {
+                    final columns =
+                        MediaQuery.textScalerOf(context).scale(14) > 21 ||
+                                bounds.maxWidth < 250
+                            ? 1
+                            : 2;
+                    final width =
+                        (bounds.maxWidth - (columns - 1) * 10) / columns;
+                    return Wrap(spacing: 10, runSpacing: 10, children: [
+                      for (var i = 0; i < stats.length; i++)
+                        SizedBox(
+                            width: width,
+                            child: _SummaryMetric(
+                              key: ValueKey('workout-summary-stat-$i'),
+                              label: stats[i].$1,
+                              value: stats[i].$2,
+                              icon: stats[i].$3,
+                            )),
+                    ]);
+                  }),
+                  if (best != null) ...[
+                    const SizedBox(height: 10),
+                    best,
+                  ],
+                  if (note != null) ...[
+                    const SizedBox(height: 14),
+                    Text(copy(note),
+                        style: TextStyle(
+                            fontSize: 12,
+                            height: 1.5,
+                            color: day.missingLoadSets > 0
+                                ? DSColors.silver
+                                : DSColors.muted)),
+                  ],
+                ]),
+          ),
         ),
+        if (MochiRepository.enabled) ...[
+          const SizedBox(height: 12),
+          const _MochiProgress(),
+        ],
         if (day.pendingSync) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           WorkoutSyncNotice(blocked: day.syncBlocked, onRetry: onRetry),
         ],
         if (onAddPhoto != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           TrainingSurface(
+              onTap: onAddPhoto,
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
               child: Row(children: [
-            const Icon(CupertinoIcons.camera, color: DSColors.silver, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Text(copy('Capture your progress'),
-                    style:
-                        const TextStyle(color: DSColors.silver, fontSize: 14))),
-            TextButton(
-                onPressed: onAddPhoto,
-                child: Text(copy('Add photo'),
-                    style: const TextStyle(color: DSColors.silver))),
-          ])),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                      color: DSColors.bgRaised,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(CupertinoIcons.camera_fill,
+                      color: Colors.white, size: 19),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(copy('Capture your progress'),
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600))),
+                TextButton(
+                    onPressed: onAddPhoto,
+                    child: Text(copy('Add photo'),
+                        style: const TextStyle(
+                            color: DSColors.silver,
+                            fontWeight: FontWeight.w700))),
+              ])),
         ],
         const SizedBox(height: 22),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 4,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Semantics(
-                header: true,
-                child: Text(copy('Exercises'),
+            Flexible(
+              child: Semantics(
+                  header: true,
+                  child: Text(copy('Exercises'),
+                      style: const TextStyle(
+                          fontSize: 20,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.4))),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: TextButton(
+                key: const ValueKey('workout-summary-edit'),
+                onPressed: onEdit,
+                style: TextButton.styleFrom(
+                    foregroundColor: DSColors.silver,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 4)),
+                child: Text(copy('Edit logged sets'),
                     style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -.3))),
-            TextButton(
-              key: const ValueKey('workout-summary-edit'),
-              onPressed: onEdit,
-              style: TextButton.styleFrom(
-                  foregroundColor: DSColors.silver,
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 4)),
-              child: Text(copy('Edit logged sets'),
-                  style: const TextStyle(fontSize: 12)),
+                        fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (items.isNotEmpty)
           TrainingSurface(
             padding: EdgeInsets.zero,
@@ -330,28 +429,199 @@ class _SummaryMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-            color: DSColors.bgRaised, borderRadius: BorderRadius.circular(12)),
+            color: const Color(0x0FFFFFFF),
+            border: Border.all(color: DSColors.border),
+            borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 13, color: DSColors.muted),
+            const SizedBox(width: 6),
             Expanded(
-                child: Text(value,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        height: 1.2,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -.5))),
-            const SizedBox(width: 8),
-            Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Icon(icon, size: 14, color: DSColors.muted)),
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13,
+                      color: DSColors.muted,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -.1)),
+            ),
           ]),
-          const SizedBox(height: 7),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 11, color: DSColors.muted, height: 1.4)),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value,
+                maxLines: 1,
+                style: const TextStyle(
+                    fontSize: 26,
+                    height: 1.05,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.6)),
+          ),
         ]),
+      );
+}
+
+/// The heaviest set of the day (or the most reps, when nothing had load).
+class _BestSet extends StatelessWidget {
+  final String exercise, detail;
+  const _BestSet(this.exercise, this.detail);
+
+  static _BestSet? of(TrainingDay day) {
+    final format = NumberFormat.decimalPattern()..maximumFractionDigits = 2;
+    (String, num, num)? heaviest, most;
+    for (final item in day.items) {
+      for (final log in day.logs(item.id)) {
+        final w = log['weight'] as num? ?? 0, r = log['reps'] as num? ?? 0;
+        if (r <= 0) continue;
+        final name = item.exercise.displayName;
+        if (w > 0 &&
+            (heaviest == null ||
+                w > heaviest.$2 ||
+                (w == heaviest.$2 && r > heaviest.$3))) {
+          heaviest = (name, w, r);
+        }
+        if (most == null || r > most.$3) most = (name, w, r);
+      }
+    }
+    if (heaviest != null) {
+      return _BestSet(heaviest.$1,
+          '${format.format(heaviest.$2)} kg × ${format.format(heaviest.$3)}');
+    }
+    if (most != null) {
+      return _BestSet(most.$1, '${format.format(most.$3)} reps');
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('workout-summary-best-set'),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(colors: [
+              Color(0x26FFFFFF),
+              Color(0x0AFFFFFF),
+            ]),
+            border: Border.all(color: DSColors.borderHi)),
+        child: Row(children: [
+          const Icon(CupertinoIcons.flame_fill, size: 18, color: Colors.white),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(fitnessText(context, 'Best set'),
+                  style: const TextStyle(
+                      fontSize: 13,
+                      color: DSColors.muted,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -.1)),
+              const SizedBox(height: 3),
+              Text(exercise,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(detail,
+                      style: const TextStyle(
+                          fontSize: 17,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -.3)))),
+        ]),
+      );
+}
+
+/// Where this workout left Mochi: rank gem, level and the bar to the next.
+class _MochiProgress extends StatelessWidget {
+  const _MochiProgress();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<MochiState?>(
+        valueListenable: MochiRepository.shared.state,
+        builder: (context, s, _) {
+          if (s == null) return const SizedBox.shrink();
+          final need = s.xp + s.xpToNext;
+          final p = need <= 0 ? 1.0 : (s.xp / need).clamp(0.0, 1.0);
+          return TrainingSurface(
+            key: const ValueKey('workout-summary-mochi'),
+            padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+            child: Row(children: [
+              RankBadge(rank: s.rank, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text('LV ${s.level}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: Text('  ·  ${RankBadge.labelOf(s.rank)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: DSColors.muted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        if (s.xpToday > 0)
+                          Text('+${s.xpToday} XP',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                      ]),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: SizedBox(
+                          height: 8,
+                          child: Stack(children: [
+                            const Positioned.fill(
+                                child: ColoredBox(color: Color(0xFF2A2A2D))),
+                            FractionallySizedBox(
+                              widthFactor: p,
+                              heightFactor: 1,
+                              child: const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      gradient: LinearGradient(colors: [
+                                Color(0xFF9A9AA0),
+                                Colors.white
+                              ]))),
+                            ),
+                          ]),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                          fitnessText(context, '{xp} XP to level {level}',
+                              values: {'xp': s.xpToNext, 'level': s.level + 1}),
+                          style: const TextStyle(
+                              color: DSColors.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600)),
+                    ]),
+              ),
+            ]),
+          );
+        },
       );
 }
 
@@ -395,10 +665,10 @@ class _ExerciseSummaryState extends State<_ExerciseSummary> {
         leading: ExerciseThumbnail(exercise: item.exercise, size: 48),
         title: Text(item.exercise.displayName,
             style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
                 height: 1.35,
-                color: DSColors.silver)),
+                color: Colors.white)),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

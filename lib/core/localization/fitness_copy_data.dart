@@ -1661,7 +1661,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Your next chapter starts here",
     "Make these days yours": "Make these days yours",
     "Keep your progress moving": "Keep your progress moving",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Your training, together in one place.",
     "Full access to your plans, photo scans and progress.":
@@ -3782,7 +3782,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Dein nächstes Kapitel beginnt hier",
     "Make these days yours": "Mach diese Tage zu deinen",
     "Keep your progress moving": "Halte deinen Fortschritt auf Kurs",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Dein Training, gebündelt an einem Ort.",
     "Full access to your plans, photo scans and progress.":
@@ -5917,7 +5917,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Votre prochain chapitre commence ici",
     "Make these days yours": "Appropriez-vous ces journées",
     "Keep your progress moving": "Maintenez votre progression",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Votre entraînement, regroupé en un seul endroit.",
     "Full access to your plans, photo scans and progress.":
@@ -8022,7 +8022,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Ditt nästa kapitel börjar här",
     "Make these days yours": "Gör dessa dagar till dina egna",
     "Keep your progress moving": "Håll igång din utveckling",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Din träning, samlad på ett ställe.",
     "Full access to your plans, photo scans and progress.":
@@ -10117,7 +10117,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Ditt neste kapittel starter her",
     "Make these days yours": "Gjør disse dagene til dine egne",
     "Keep your progress moving": "Hold fremgangen i gang",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Treningen din, samlet på ett sted.",
     "Full access to your plans, photo scans and progress.":
@@ -12208,7 +12208,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Dit næste kapitel starter her",
     "Make these days yours": "Gør disse dage til dine egne",
     "Keep your progress moving": "Hold gang i din fremgang",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.": "Din træning samlet ét sted.",
     "Full access to your plans, photo scans and progress.":
         "Fuld adgang til dine planer, fotoskanninger og din fremgang.",
@@ -14310,7 +14310,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Je volgende hoofdstuk begint hier",
     "Make these days yours": "Maak deze dagen van jou",
     "Keep your progress moving": "Blijf vooruitgang boeken",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.": "Je training, samen op één plek.",
     "Full access to your plans, photo scans and progress.":
         "Volledige toegang tot je schema's, fotoscans en voortgang.",
@@ -16421,7 +16421,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Tu próximo capítulo empieza aquí",
     "Make these days yours": "Haz tuyos estos días",
     "Keep your progress moving": "Mantén tu progreso en marcha",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Tu entrenamiento, todo en un mismo lugar.",
     "Full access to your plans, photo scans and progress.":
@@ -18546,7 +18546,7 @@ const fitnessCopyData = <String, Map<String, String>>{
     "Your next chapter starts here": "Il tuo prossimo capitolo inizia qui",
     "Make these days yours": "Vivi questi giorni al massimo",
     "Keep your progress moving": "Mantieni costanti i tuoi progressi",
-    "Setcraft Premium": "Setcraft Premium",
+    "Setcraft Pro": "Setcraft Pro",
     "Your training, together in one place.":
         "Il tuo allenamento, riunito in un unico posto.",
     "Full access to your plans, photo scans and progress.":

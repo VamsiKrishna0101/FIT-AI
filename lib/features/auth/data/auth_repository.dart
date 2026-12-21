@@ -10,6 +10,7 @@ import '../../onboarding/models/equipment_models.dart';
 
 class AuthRepository {
   final ApiClient _api;
+  String? _starterProfileOwner;
 
   AuthRepository({ApiClient? api}) : _api = api ?? ApiClient.shared;
 
@@ -37,7 +38,7 @@ class AuthRepository {
     bool requireProfile = true,
   }) async {
     final profile = requireProfile || _missingAnswers(draft).isEmpty
-        ? _onboardingPayload(draft)
+        ? onboardingPayload(draft)
         : null;
     final response = await _api.post<Map<String, dynamic>>(
       Endpoints.register,
@@ -45,6 +46,8 @@ class AuthRepository {
         'email': email,
         'password': password,
         if (profile != null) 'onboarding': profile,
+        if (profile != null && draft.starterPlanToken != null)
+          'starterPlanToken': draft.starterPlanToken,
       },
     );
     final auth = AuthResponse.fromJson(response.data!);
@@ -108,8 +111,16 @@ class AuthRepository {
     if (await SecureSessionStore.shared.userId != owner) {
       throw const AuthFlowException('Your session changed. Please try again.');
     }
-    if (exists) return;
-    final payload = _onboardingPayload(draft);
+    if (exists) {
+      if (_starterProfileOwner == owner) {
+        await _saveStarterPreview(draft, owner);
+        if (await SecureSessionStore.shared.userId == owner) {
+          await OnboardingDraft.clear();
+        }
+      }
+      return;
+    }
+    final payload = onboardingPayload(draft);
     if (await SecureSessionStore.shared.userId != owner) {
       throw const AuthFlowException('Your session changed. Please try again.');
     }
@@ -120,9 +131,19 @@ class AuthRepository {
       // Another confirmed setup may have finished on this account meanwhile.
       if (error.response?.statusCode != 409) rethrow;
     }
+    _starterProfileOwner = owner;
+    if (await SecureSessionStore.shared.userId == owner) {
+      await _saveStarterPreview(draft, owner);
+    }
     if (await SecureSessionStore.shared.userId == owner) {
       await OnboardingDraft.clear();
     }
+  }
+
+  Future<void> _saveStarterPreview(OnboardingDraft draft, String owner) async {
+    if (draft.starterPlanToken == null) return;
+    await _api.post<Map<String, dynamic>>('/api/plans/starter/claim',
+        data: {'token': draft.starterPlanToken, 'owner': owner});
   }
 
   List<String> _missingAnswers(OnboardingDraft draft) {
@@ -149,7 +170,7 @@ class AuthRepository {
     return missing;
   }
 
-  Map<String, dynamic> _onboardingPayload(OnboardingDraft draft) {
+  Map<String, dynamic> onboardingPayload(OnboardingDraft draft) {
     final equipment = EquipmentCatalog.backendCategories(draft.equipmentIds);
     final missing = _missingAnswers(draft);
     if (missing.isNotEmpty) {
@@ -194,9 +215,15 @@ class AuthRepository {
       if (data is Map && data['message'] is String) {
         return data['message'] as String;
       }
+      final status = error.response?.statusCode;
       if (error.type == DioExceptionType.connectionError ||
           error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout) {
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.unknown ||
+          status == 502 ||
+          status == 503 ||
+          status == 504) {
         return 'Could not reach Setcraft. Check your connection and try again.';
       }
       return 'Something went wrong. Please try again.';

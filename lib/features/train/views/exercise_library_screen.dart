@@ -9,8 +9,8 @@ import '../../../core/localization/language_manager.dart';
 import '../../../core/theme/fitness_theme.dart';
 import '../components/add_exercise_sheet.dart';
 import '../components/exercise_thumbnail.dart';
-import '../components/exercise_filters_sheet.dart';
-import '../components/exercise_library_card.dart';
+import '../components/exercise_library_parts.dart';
+import '../../profile/repositories/settings_repository.dart';
 import '../components/selected_exercises_strip.dart';
 import '../models/exercise_catalog_page.dart';
 import '../models/exercise_library_copy.dart';
@@ -18,11 +18,12 @@ import '../models/workout_exercise_models.dart';
 import '../repositories/workout_repository.dart';
 import 'exercise_detail_view.dart';
 
+/// Test and preview hook; [muscle] and [gear] are library tile and chip ids.
 typedef ExercisePageLoader = Future<ExerciseCatalogPage> Function(
     int page,
     String search,
-    String? bodyPart,
-    String? equipment,
+    String? muscle,
+    String? gear,
     String? mediaGender,
     bool refresh);
 
@@ -55,12 +56,21 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   final _search = TextEditingController(), _scroll = ScrollController();
   Timer? _debounce;
   List<WorkoutExerciseModel> _exercises = [];
-  final _options = ValueNotifier(const ExerciseFilterOptions());
   // Everything seen on this screen, so a filter answers before the network.
   final _known = <String, WorkoutExerciseModel>{};
   final _selected = <String, WorkoutExerciseModel>{};
   final _added = <String>{}, _adding = <String>{};
-  String? _bodyPart, _equipment, _mediaGender, _difficulty, _error, _moreError, _saveError;
+  // Which pick is saving now, for "Adding 2 of 3…".
+  int _savingIndex = 0, _savingTotal = 0;
+  bool _slow = false;
+  // The muscle tile opened (null = the start screen), equipment chip, toggle.
+  String? _muscle, _gear, _error, _moreError, _saveError;
+  String? _level; // BEGINNER, INTERMEDIATE or ADVANCED
+  // Women see the female figure and female demonstrations.
+  bool? _female = _lastFemale;
+  static bool? _lastFemale;
+  Map<String, int> _counts = const {};
+  List<WorkoutExerciseModel> _recent = const [];
   String _lastSearch = '', _locale = '';
   int _page = 0, _totalPages = 0, _request = 0;
   bool _loading = true,
@@ -81,11 +91,8 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       _picker || (_selectable && (_selected.isNotEmpty || _committing));
   bool get _live =>
       widget.pageLoader == null && widget.initialExercises == null;
-  bool get _filtered =>
-      _bodyPart != null ||
-      _equipment != null ||
-      _mediaGender != null ||
-      _difficulty != null;
+  bool get _filtered => _gear != null || _level != null;
+  bool get _home => _muscle == null && _search.text.trim().isEmpty;
   String copy(String text) => exerciseLibraryText(context, text);
 
   @override
@@ -96,20 +103,60 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     _scroll.addListener(_scrolled);
     LanguageManager.shared.addListener(_languageChanged);
     unawaited(_load());
-    if (_live) unawaited(_showCached());
+    if (_live) {
+      unawaited(_showCached());
+      _counts = MuscleCounts.last ?? const {};
+      unawaited(MuscleCounts.load(WorkoutRepository.shared.getMuscleCounts)
+          .then((counts) {
+        if (mounted && counts.isNotEmpty) setState(() => _counts = counts);
+      }));
+      unawaited(ExerciseRecents.load().then((recent) {
+        if (mounted) setState(() => _recent = recent);
+      }));
+      unawaited(_loadGender());
+      MuscleArtCache.warm(_female ?? false);
+    } else if (widget.initialExercises != null) {
+      _counts = {
+        for (final muscle in libraryMuscles)
+          muscle.id: widget.initialExercises!
+              .where((e) => libraryMuscleOf(e)?.id == muscle.id)
+              .length
+      };
+    }
+  }
+
+  Future<void> _loadGender() async {
+    try {
+      final gender = (await SettingsRepository().profile())['gender']
+          ?.toString()
+          .toUpperCase();
+      if (gender != 'MALE' && gender != 'FEMALE') return;
+      _lastFemale = gender == 'FEMALE';
+      MuscleArtCache.warm(_lastFemale!);
+      if (mounted && _female != _lastFemale) {
+        setState(() => _female = _lastFemale);
+      }
+    } catch (_) {/* The server still picks demos from the profile. */}
+  }
+
+  void _remember(Iterable<WorkoutExerciseModel> exercises) {
+    if (!_live || exercises.isEmpty) return;
+    unawaited(ExerciseRecents.add(exercises).then((recent) {
+      if (mounted) setState(() => _recent = recent);
+    }));
   }
 
   Future<void> _showCached() async {
     final page = await WorkoutRepository.shared.cachedFirstExercisePage();
-    if (!mounted || page == null || _options.value.bodyParts.isNotEmpty) return;
-    _options.value = ExerciseFilterOptions(page.bodyParts, page.equipment);
-    _remember(page.exercises);
+    if (!mounted || page == null) return;
+    _know(page.exercises);
+    if (_home) return;
     if (_loading && _exercises.isEmpty) {
       setState(() => _exercises = _knownMatches());
     }
   }
 
-  void _remember(List<WorkoutExerciseModel> exercises) {
+  void _know(List<WorkoutExerciseModel> exercises) {
     for (final exercise in exercises) {
       _known[exercise.id] = exercise;
     }
@@ -117,7 +164,6 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
 
   List<WorkoutExerciseModel> _knownMatches() => (_known.values
           .where(_matches)
-          .map((e) => _mediaGender == null ? e : e.withDemo(_mediaGender!))
           .toList()
         ..sort((a, b) => a.displayName.compareTo(b.displayName)))
       .take(_pageSize)
@@ -166,25 +212,21 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   Future<ExerciseCatalogPage> _fetchPage(int page,
       {bool refresh = false}) async {
     if (widget.pageLoader != null) {
-      return widget.pageLoader!(page, _search.text.trim(), _bodyPart,
-          _equipment, _mediaGender, refresh);
+      return widget.pageLoader!(
+          page, _search.text.trim(), _muscle, _gear, null, refresh);
     }
     if (widget.initialExercises == null) {
       return WorkoutRepository.shared.getExercisePage(
           page: page,
           pageSize: _pageSize,
           search: _search.text.trim(),
-          bodyPart: _bodyPart,
-          equipment: _equipment,
-          mediaGender: _mediaGender,
-          difficulty: _difficulty,
+          muscle: _muscle,
+          gear: _gear,
+          difficulty: _level,
           forceRefresh: refresh);
     }
     final all = widget.initialExercises!;
-    final filtered = all
-        .where(_matches)
-        .map((e) => _mediaGender == null ? e : e.withDemo(_mediaGender!))
-        .toList();
+    final filtered = all.where(_matches).toList();
     List<ExerciseFilterOption> options(Iterable<String> values) =>
         (values.toSet().toList()..sort())
             .map((s) => ExerciseFilterOption(s, s))
@@ -202,6 +244,19 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   Future<void> _load({bool refresh = false}) async {
     _debounce?.cancel();
     final request = ++_request;
+    if (_home) {
+      // The start screen only asks for a muscle; nothing to fetch yet.
+      setState(() {
+        _loading = false;
+        _loadingMore = false;
+        _error = null;
+        _moreError = null;
+        _exercises = [];
+        _page = 0;
+        _totalPages = 0;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _loadingMore = false;
@@ -217,11 +272,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         _exercises = result.exercises;
         _page = 1;
         _totalPages = result.exercises.isEmpty ? 1 : result.totalPages;
-        _remember(result.exercises);
+        _know(result.exercises);
         _loading = false;
       });
-      _options.value =
-          ExerciseFilterOptions(result.bodyParts, result.equipment);
     } catch (_) {
       if (mounted && request == _request) {
         setState(() {
@@ -251,7 +304,8 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   }
 
   Future<void> _loadMore({bool retry = false}) async {
-    if (_loading ||
+    if (_home ||
+        _loading ||
         _error != null ||
         _exercises.isEmpty ||
         _loadingMore ||
@@ -276,7 +330,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           ..._exercises,
           ...result.exercises.where((e) => ids.add(e.id))
         ];
-        _remember(result.exercises);
+        _know(result.exercises);
         _page = next;
         _totalPages = result.exercises.isEmpty ? next : result.totalPages;
       });
@@ -298,11 +352,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
 
   bool _matches(WorkoutExerciseModel exercise) {
     final query = _search.text.trim().toLowerCase();
-    return (_mediaGender == null || exercise.hasDemo(_mediaGender!)) &&
-        (_bodyPart == null || exercise.bodyPart == _bodyPart) &&
-        (_equipment == null || exercise.equipment == _equipment) &&
-        (_difficulty == null ||
-            exercise.difficulty.toUpperCase() == _difficulty) &&
+    return (_muscle == null || libraryMuscleOf(exercise)?.id == _muscle) &&
+        (_gear == null || libraryGearById(_gear)?.matches(exercise) == true) &&
+        (_level == null || exercise.difficulty.toUpperCase() == _level) &&
         (query.isEmpty ||
             [
               exercise.displayName,
@@ -336,12 +388,16 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     try {
       success = widget.addToWorkout != null
           ? await widget.addToWorkout!(exercise)
+              .timeout(const Duration(seconds: 25))
           : await WorkoutRepository.shared.addWorkoutItem(
               workoutId: exercise.id,
               targetSets: 3,
               targetReps: '10',
               targetWeight: 0,
-              restSeconds: 90);
+              restSeconds: 90)
+          .timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      _slow = true;
     } catch (_) {/* Keep an unconfirmed exercise available for retry. */}
     if (mounted) {
       setState(() {
@@ -349,6 +405,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         if (success) _added.add(exercise.id);
       });
     }
+    if (success) _remember([exercise]);
     return success;
   }
 
@@ -374,8 +431,12 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     setState(() {
       _committing = true;
       _saveError = null;
+      _slow = false;
     });
     try {
+      if (widget.onSelect != null || widget.onSelectMany != null) {
+        _remember(chosen);
+      }
       if (widget.onSelectMany != null) {
         _handedOff = true;
         widget.onSelectMany!(chosen);
@@ -387,14 +448,22 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         return;
       }
       var saved = 0;
+      String? reason;
+      // Save every pick; one refused exercise must not block the rest.
       for (final exercise in chosen) {
+        if (mounted) {
+          setState(() {
+            _savingIndex++;
+            _savingTotal = chosen.length;
+          });
+        }
         if (await _saveOne(exercise)) {
           saved++;
           if (mounted) {
             setState(() => _selected.remove(exercise.id));
           }
-        } else {
-          break;
+        } else if (widget.addToWorkout == null) {
+          reason ??= WorkoutRepository.shared.lastAddError;
         }
         if (!mounted) {
           return;
@@ -408,16 +477,26 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         if (_picker && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(copy('Added to your plan'))));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(saved == 1
+                  ? copy('Added to your plan')
+                  : exerciseLibraryText(
+                      context, '{count} exercises added to today',
+                      values: {'count': saved}))));
         }
       } else {
-        setState(
-            () => _saveError = 'Some exercises could not be added. Try again.');
+        setState(() => _saveError = reason ??
+            (_slow
+                ? 'The server is taking too long. Check your connection and try again.'
+                : 'Some exercises could not be added. Try again.'));
       }
     } finally {
       if (mounted) {
-        setState(() => _committing = false);
+        setState(() {
+          _committing = false;
+          _savingIndex = 0;
+          _savingTotal = 0;
+        });
       }
     }
   }
@@ -427,8 +506,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     final route = AppPageRoute<void>(
         page: ExerciseDetailView(
       exercise: exercise,
-      mediaGender: _mediaGender,
-      female: _mediaGender == null ? null : _mediaGender == 'female',
+      female: _female,
       addLabel: _picker ? 'Select exercise' : 'Add to today',
       onAddToPlan: _added.contains(exercise.id)
           ? null
@@ -440,6 +518,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
               return _addFromDetail(exercise);
             },
     ));
+    if (!_picker) _remember([exercise]);
     await Navigator.of(context).push(route);
     await route.completed;
     if (!mounted) {
@@ -449,66 +528,45 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     _scrolled();
   }
 
-  Future<void> _filters() async {
-    if (_committing) {
-      return;
-    }
+  void _openMuscle(String id) {
+    if (_committing) return;
     FocusScope.of(context).unfocus();
-    final selection = await showModalBottomSheet<ExerciseFilterSelection>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: FitnessTheme.canvas,
-      sheetAnimationStyle: DSMotion.sheetStyle(context),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          side: BorderSide(color: FitnessTheme.line)),
-      builder: (_) => ExerciseFiltersSheet(
-          options: _options,
-          onPreview: _warm,
-          initial:
-              ExerciseFilterSelection(
-              _bodyPart, _equipment, _mediaGender, _difficulty)),
-    );
-    if (!mounted || selection == null) {
-      return;
-    }
     setState(() {
-      _bodyPart = selection.bodyPart;
-      _equipment = selection.equipment;
-      _mediaGender = selection.mediaGender;
-      _difficulty = selection.difficulty;
-      if (_mediaGender != null) {
-        // A filter narrows the list, never what was already picked.
-        _selected.updateAll((_, e) =>
-            e.hasDemo(_mediaGender!) ? e.withDemo(_mediaGender!) : e);
-      }
+      _muscle = id;
+      _gear = null;
+      _level = null;
     });
     _reload();
   }
 
-  // Fetch while the sheet is still open, so Apply shows results right away.
-  void _warm(ExerciseFilterSelection selection) {
-    if (!_live) return;
-    unawaited(WorkoutRepository.shared
-        .getExercisePage(
-            pageSize: _pageSize,
-            search: _search.text.trim(),
-            bodyPart: selection.bodyPart,
-            equipment: selection.equipment,
-            mediaGender: selection.mediaGender,
-            difficulty: selection.difficulty)
-        .then<void>((_) {}, onError: (Object _) {}));
+  void _leaveMuscle() {
+    if (_committing || _muscle == null) return;
+    setState(() {
+      _muscle = null;
+      _gear = null;
+      _level = null;
+    });
+    _reload();
   }
+
+  void _setGear(String? id) {
+    if (_committing || _gear == id) return;
+    setState(() => _gear = id);
+    _reload();
+  }
+
+  void _setLevel(String? level) {
+    if (_committing || _level == level) return;
+    setState(() => _level = level);
+    _reload();
+  }
+
 
   void _reset() {
     if (_committing) return;
     setState(() {
-      _bodyPart = null;
-      _equipment = null;
-      _mediaGender = null;
-      _difficulty = null;
+      _gear = null;
+      _level = null;
     });
     _reload();
   }
@@ -530,74 +588,53 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     _scroll.removeListener(_scrolled);
     _scroll.dispose();
     _debounce?.cancel();
-    _options.dispose();
     super.dispose();
   }
 
   Widget _toolbar() => Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
       child: TextField(
           key: const ValueKey('exercise-search'),
           controller: _search,
           enabled: !_committing,
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 14),
+          style: const TextStyle(fontSize: 15),
           onSubmitted: (_) {
             FocusScope.of(context).unfocus();
             unawaited(_load());
           },
           decoration: InputDecoration(
             hintText: copy('Search exercises'),
-            hintStyle: const TextStyle(color: FitnessTheme.muted, fontSize: 13),
+            hintStyle: const TextStyle(color: FitnessTheme.muted, fontSize: 15),
             filled: true,
-            fillColor: const Color(0xFF0D0D0D),
+            fillColor: DSColors.bgCard,
+            isDense: true,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             prefixIcon: const Icon(CupertinoIcons.search,
                 size: 18, color: FitnessTheme.muted),
-            suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (_search.text.isNotEmpty)
-                IconButton(
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
                     tooltip: copy('Clear search'),
                     onPressed: _committing ? null : _search.clear,
                     icon: const Icon(CupertinoIcons.xmark_circle_fill,
                         size: 17, color: FitnessTheme.muted)),
-              IconButton(
-                  key: const ValueKey('exercise-filters'),
-                  tooltip: copy('Filters'),
-                  onPressed: _committing ? null : _filters,
-                  icon: Stack(clipBehavior: Clip.none, children: [
-                    const Icon(CupertinoIcons.slider_horizontal_3,
-                        size: 19, color: FitnessTheme.silver),
-                    if (_filtered)
-                      const Positioned(
-                          key: ValueKey('exercise-filters-active'),
-                          right: -3,
-                          top: -3,
-                          child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                  color: FitnessTheme.silver,
-                                  shape: BoxShape.circle),
-                              child: SizedBox(width: 5, height: 5))),
-                  ])),
-            ]),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: FitnessTheme.line, width: .7)),
+                borderSide: const BorderSide(color: DSColors.border, width: .7)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: FitnessTheme.line, width: .7)),
+                borderSide: const BorderSide(color: DSColors.border, width: .7)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: DSColors.borderHi)),
           )));
 
-  Widget _row(WorkoutExerciseModel exercise) => ExerciseLibraryCard(
+  Widget _card(WorkoutExerciseModel exercise) => ExerciseGridCard(
       key: ValueKey('exercise-${exercise.id}'),
       exercise: exercise,
-      picker: _picker,
+      female: _female ?? false,
       selectable: _selectable,
       selected: _selected.containsKey(exercise.id),
       added: _added.contains(exercise.id),
@@ -605,34 +642,160 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       onOpen: () => _open(exercise),
       onToggle: () => _toggle(exercise));
 
+  Widget _recentRow() => SizedBox(
+      key: const ValueKey('exercise-recent'),
+      height: 40,
+      child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          itemCount: _recent.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, index) {
+            final exercise = _recent[index];
+            return RecentExercisePill(
+                key: ValueKey('recent-exercise-${exercise.id}'),
+                exercise: exercise,
+                selectable: _selectable,
+                selected: _selected.containsKey(exercise.id) ||
+                    _added.contains(exercise.id),
+                onTap: _committing || _handedOff
+                    ? null
+                    : _selectable
+                        ? () => _toggle(exercise)
+                        : () => _open(exercise));
+          }));
+
+  Widget _chips() {
+    final gear = libraryGearById(_gear);
+    const levels = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+    String levelLabel(String id) =>
+        copy(id[0] + id.substring(1).toLowerCase());
+    return Padding(
+        key: const ValueKey('exercise-chips'),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(children: [
+          Flexible(
+              child: LibraryDropdown(
+                  key: const ValueKey('gear-filter'),
+                  label: gear == null ? copy('Equipment') : copy(gear.label),
+                  active: gear != null,
+                  value: _gear ?? 'all',
+                  options: [
+                    ('all', copy('Any equipment')),
+                    for (final option in libraryGear)
+                      (option.id, copy(option.label)),
+                  ],
+                  onSelected: _committing
+                      ? null
+                      : (id) => _setGear(id == 'all' ? null : id))),
+          const SizedBox(width: 8),
+          Flexible(
+              child: LibraryDropdown(
+                  key: const ValueKey('level-filter'),
+                  label: _level == null ? copy('Level') : levelLabel(_level!),
+                  active: _level != null,
+                  value: _level ?? 'all',
+                  options: [
+                    ('all', copy('All levels')),
+                    for (final level in levels) (level, levelLabel(level)),
+                  ],
+                  onSelected: _committing
+                      ? null
+                      : (id) => _setLevel(id == 'all' ? null : id))),
+        ]));
+  }
+
+  List<Widget> _muscleGrid() => [
+        LibrarySectionTitle(copy('Muscle groups'),
+            trailing: '${libraryMuscles.length}'),
+        SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            sliver: SliverLayoutBuilder(builder: (context, constraints) {
+              final width = (constraints.crossAxisExtent - 16) / 3;
+              return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      mainAxisExtent: MuscleTile.extent(context, width)),
+                  itemCount: libraryMuscles.length,
+                  itemBuilder: (_, index) {
+                    final muscle = libraryMuscles[index];
+                    return MuscleTile(
+                        key: ValueKey('muscle-tile-${muscle.id}'),
+                        muscle: muscle,
+                        count: _counts[muscle.id],
+                        female: _female ?? false,
+                        onTap: () => _openMuscle(muscle.id));
+                  });
+            })),
+      ];
+
+  Widget _exerciseGrid() => SliverPadding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+      sliver: SliverLayoutBuilder(builder: (context, constraints) {
+        final width = (constraints.crossAxisExtent - 8) / 2;
+        return SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: ExerciseGridCard.extent(context, width)),
+            itemCount: _exercises.length,
+            itemBuilder: (_, index) => _card(_exercises[index]));
+      }));
+
   Widget _empty() => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(copy(_error ?? 'No exercises found'),
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 10),
-          Text(
-              copy(_error == null
-                  ? 'Try another search or filter.'
-                  : 'Check your connection and try again.'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: FitnessTheme.muted, fontSize: 12, height: 1.5)),
-          const SizedBox(height: 12),
-          if (_error != null)
-            TextButton(
-                onPressed: () => _load(refresh: true),
-                child: Text(copy('Retry')))
-          else if (_filtered)
-            TextButton(onPressed: _reset, child: Text(copy('Reset filters')))
-          else if (_search.text.isNotEmpty)
-            TextButton(
-                onPressed: _search.clear, child: Text(copy('Clear search'))),
-        ],
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+            color: DSColors.bgCard,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: DSColors.border, width: .7)),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(copy(_error ?? 'No exercises found'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 6),
+              Text(
+                  copy(_error == null
+                      ? 'Try another search or filter.'
+                      : 'Check your connection and try again.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: FitnessTheme.muted, fontSize: 13, height: 1.4)),
+              const SizedBox(height: 12),
+              if (_error != null)
+                TextButton(
+                    onPressed: () => _load(refresh: true),
+                    child: Text(copy('Retry')))
+              else if (_filtered)
+                TextButton(onPressed: _reset, child: Text(copy('Reset filters')))
+              else if (_search.text.isNotEmpty && !_picker)
+                OutlinedButton.icon(
+                    key: const ValueKey('create-custom-exercise'),
+                    onPressed: _committing ? null : _custom,
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 44),
+                        side: const BorderSide(color: Color(0xFF4A4A4E)),
+                        shape: const StadiumBorder()),
+                    icon: const Icon(CupertinoIcons.add, size: 16),
+                    label: Text(copy('Create custom exercise'),
+                        style: const TextStyle(
+                            fontSize: 14.5, fontWeight: FontWeight.w600)))
+              else if (_search.text.isNotEmpty)
+                TextButton(
+                    onPressed: _search.clear,
+                    child: Text(copy('Clear search'))),
+            ],
+          ),
+        ),
       ));
 
   Widget _selectionFooter() {
@@ -645,10 +808,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                 : 'Add {count} exercises',
             values: {'count': _selected.length});
     return DecoratedBox(
-        decoration: const BoxDecoration(
-            color: FitnessTheme.canvas,
-            border:
-                Border(top: BorderSide(color: FitnessTheme.line, width: .7))),
+        decoration: const BoxDecoration(color: FitnessTheme.canvas),
         child: SafeArea(
             top: false,
             child: Padding(
@@ -674,124 +834,178 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           style: FilledButton.styleFrom(
                               backgroundColor: FitnessTheme.silver,
                               foregroundColor: FitnessTheme.canvas,
-                              disabledBackgroundColor: DSColors.bgRaised,
-                              disabledForegroundColor: FitnessTheme.muted,
-                              minimumSize: const Size(double.infinity, 50),
+                              // Stays white while saving so it reads as busy, not off.
+                              disabledBackgroundColor: _committing
+                                  ? FitnessTheme.silver
+                                  : DSColors.bgRaised,
+                              disabledForegroundColor: _committing
+                                  ? FitnessTheme.canvas
+                                  : FitnessTheme.muted,
+                              minimumSize: const Size(double.infinity, 54),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12))),
+                              shape: const StadiumBorder()),
                           child: _committing
-                              ? const CupertinoActivityIndicator()
+                              ? SavingLabel(_savingTotal > 1
+                                  ? exerciseLibraryText(
+                                      context, 'Adding {index} of {count}…',
+                                      values: {
+                                          'index': _savingIndex,
+                                          'count': _savingTotal
+                                        })
+                                  : copy('Adding…'))
                               : Text(label,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 16,
                                       height: 1.3,
-                                      fontWeight: FontWeight.w600))),
+                                      fontWeight: FontWeight.w700))),
                     ]))));
   }
 
   @override
-  Widget build(BuildContext context) => FitnessTheme(
-          child: PopScope<Object?>(
-        canPop: !_committing,
-        child: Scaffold(
+  Widget build(BuildContext context) {
+    final muscle = libraryMuscleById(_muscle);
+    final muscleCount = muscle == null ? null : _counts[muscle.id];
+    return FitnessTheme(
+        child: PopScope<Object?>(
+      canPop: !_committing && _muscle == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveMuscle();
+      },
+      child: Scaffold(
+        backgroundColor: FitnessTheme.canvas,
+        appBar: AppBar(
+          centerTitle: false,
+          titleSpacing: 0,
           backgroundColor: FitnessTheme.canvas,
-          appBar: AppBar(
-            centerTitle: true,
-            backgroundColor: FitnessTheme.canvas,
-            surfaceTintColor: Colors.transparent,
-            title: Text(copy('Exercises'),
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-            leading: IconButton(
-                tooltip: copy('Back'),
-                icon: const Icon(CupertinoIcons.chevron_left, size: 21),
-                onPressed: _committing
-                    ? null
-                    : () => Navigator.of(context).maybePop()),
-            actions: [
-              if (!_picker)
-                LibraryNewButton(
-                    key: const ValueKey('new-exercise'),
-                    label: copy('New'),
-                    onPressed: _committing ? null : _custom)
-            ],
-          ),
-          body: SafeArea(
-              top: false,
-              bottom: !_footerVisible,
-              child: Column(children: [
-                _toolbar(),
-                if (_selectable)
-                  SelectedExercisesStrip(
-                      exercises: _selected.values.toList(),
-                      onRemove:
-                          _committing || _handedOff ? null : _toggle),
-                SizedBox(
-                    height: 1,
-                    child: _loading && _exercises.isNotEmpty
-                        ? const LinearProgressIndicator(
-                            key: ValueKey('exercise-search-progress'),
-                            minHeight: 1,
-                            color: FitnessTheme.silver,
-                            backgroundColor: FitnessTheme.line)
-                        : const ColoredBox(color: FitnessTheme.line)),
-                Expanded(
-                    child: RefreshIndicator(
-                  color: FitnessTheme.silver,
-                  onRefresh: () => _load(refresh: true),
-                  child: CustomScrollView(
-                    key: const ValueKey('exercise-scroll'),
-                    controller: _scroll,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics()),
-                    slivers: [
-                      if (_loading && _exercises.isEmpty)
-                        const SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(child: CupertinoActivityIndicator()))
-                      else if (_error != null || _exercises.isEmpty)
-                        SliverFillRemaining(
-                            hasScrollBody: false, child: _empty())
-                      else ...[
-                        SliverList.separated(
-                            itemCount: _exercises.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 2),
-                            itemBuilder: (_, index) => _row(_exercises[index])),
-                        SliverToBoxAdapter(
-                            child: Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: _loadingMore
-                                    ? const Center(
-                                        child: CupertinoActivityIndicator())
-                                    : _moreError != null
-                                        ? Column(children: [
-                                            Text(copy(_moreError!),
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: FitnessTheme.muted)),
-                                            TextButton(
-                                                key: const ValueKey(
-                                                    'retry-exercise-page'),
-                                                onPressed: () =>
-                                                    _loadMore(retry: true),
-                                                child: Text(copy('Retry')))
-                                          ])
-                                        : const SizedBox(height: 8))),
-                      ],
-                    ],
-                  ),
-                )),
-              ])),
-          bottomNavigationBar: _footerVisible ? _selectionFooter() : null,
+          surfaceTintColor: Colors.transparent,
+          title: muscle == null
+              ? Text(copy('Exercises'),
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.4))
+              : Column(
+                  key: ValueKey('exercise-muscle-title-${muscle.id}'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                      Text(copy(muscle.label),
+                          style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -.4)),
+                      if (muscleCount != null)
+                        Text(
+                            exerciseLibraryText(context, '{count} exercises',
+                                values: {'count': muscleCount}),
+                            style: const TextStyle(
+                                fontSize: 12.5, color: FitnessTheme.muted)),
+                    ]),
+          leading: IconButton(
+              tooltip: copy('Back'),
+              icon: const Icon(CupertinoIcons.chevron_left, size: 21),
+              onPressed: _committing
+                  ? null
+                  : _muscle != null
+                      ? _leaveMuscle
+                      : () => Navigator.of(context).maybePop()),
+          actions: [
+            if (!_picker)
+              LibraryNewButton(
+                  key: const ValueKey('new-exercise'),
+                  label: copy('New'),
+                  onPressed: _committing ? null : _custom),
+            const SizedBox(width: 6),
+          ],
         ),
-      ));
+        body: SafeArea(
+            top: false,
+            bottom: !_footerVisible,
+            child: Column(children: [
+              _toolbar(),
+              if (_selectable)
+                SelectedExercisesStrip(
+                    exercises: _selected.values.toList(),
+                    onRemove: _committing || _handedOff ? null : _toggle),
+              SizedBox(
+                  height: 1,
+                  child: _loading && _exercises.isNotEmpty
+                      ? const LinearProgressIndicator(
+                          key: ValueKey('exercise-search-progress'),
+                          minHeight: 1,
+                          color: FitnessTheme.silver,
+                          backgroundColor: Colors.transparent)
+                      : null),
+              Expanded(
+                  child: RefreshIndicator(
+                color: FitnessTheme.silver,
+                onRefresh: () => _load(refresh: true),
+                child: CustomScrollView(
+                  key: const ValueKey('exercise-scroll'),
+                  controller: _scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics()),
+                  slivers: [
+                    if (_home) ...[
+                      if (_recent.isNotEmpty) ...[
+                        SliverToBoxAdapter(
+                            child: LibrarySectionTitle(copy('Recent'))),
+                        SliverToBoxAdapter(child: _recentRow()),
+                      ],
+                      ..._muscleGrid().map((part) => part is SliverPadding
+                          ? part
+                          : SliverToBoxAdapter(child: part)),
+                      const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                    ] else
+                      SliverToBoxAdapter(
+                          child: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: _chips())),
+                    if (_home)
+                      const SliverToBoxAdapter(child: SizedBox.shrink())
+                    else if (_loading && _exercises.isEmpty)
+                      const SliverToBoxAdapter(
+                          child: Padding(
+                              padding: EdgeInsets.all(40),
+                              child:
+                                  Center(child: CupertinoActivityIndicator())))
+                    else if (_error != null || _exercises.isEmpty)
+                      SliverToBoxAdapter(child: _empty())
+                    else ...[
+                      _exerciseGrid(),
+                      SliverToBoxAdapter(
+                          child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: _loadingMore
+                                  ? const Center(
+                                      child: CupertinoActivityIndicator())
+                                  : _moreError != null
+                                      ? Column(children: [
+                                          Text(copy(_moreError!),
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: FitnessTheme.muted)),
+                                          TextButton(
+                                              key: const ValueKey(
+                                                  'retry-exercise-page'),
+                                              onPressed: () =>
+                                                  _loadMore(retry: true),
+                                              child: Text(copy('Retry')))
+                                        ])
+                                      : const SizedBox(height: 8))),
+                    ],
+                  ],
+                ),
+              )),
+            ])),
+        bottomNavigationBar: _footerVisible ? _selectionFooter() : null,
+      ),
+    ));
+  }
 }
 
 class ExercisePoster extends StatelessWidget {

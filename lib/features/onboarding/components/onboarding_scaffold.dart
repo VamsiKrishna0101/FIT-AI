@@ -1,7 +1,6 @@
 import 'dart:async';
 import '../../../core/theme/ds_motion.dart';
 import '../../../core/components/motion.dart';
-import '../../../core/components/blur_through.dart';
 import 'package:setcraft/core/localization/fitness_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +10,6 @@ import 'coach_mascot.dart';
 import 'coach_speech.dart';
 import 'onboarding_chrome.dart';
 import 'onboarding_coach.dart';
-import 'onboarding_motion.dart';
 import 'welcome_buddies.dart';
 
 String _stripTrailingDot(String text) {
@@ -106,7 +104,7 @@ class OnboardingScaffold extends StatelessWidget {
                                     : OnboardingBackButton(
                                         onPressed: onBack!))),
                       // Like a chat: Mochi and the bubble stay in place while
-                      // the question below dissolves into the next one.
+                      // the question below fades into the next one.
                       if (showCoach)
                         Padding(
                             padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
@@ -162,11 +160,7 @@ class OnboardingScaffold extends StatelessWidget {
                                                   height: 1.45)),
                                         ],
                                         const SizedBox(height: 28),
-                                        for (var i = 0;
-                                            i < children.length;
-                                            i++)
-                                          StaggeredEntrance(
-                                              index: i, child: children[i]),
+                                        ...children,
                                       ])))),
                       Container(
                           decoration:
@@ -204,7 +198,7 @@ class OnboardingScaffold extends StatelessWidget {
               ))));
 }
 
-/// Sub-questions within a step dissolve through the same soft blur as steps.
+/// Questions share one continuous fade while the surrounding controls stay put.
 class _StepSwitcher extends StatelessWidget {
   final Widget child;
   const _StepSwitcher({required this.child});
@@ -212,14 +206,12 @@ class _StepSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (DSMotion.reduced(context)) return child;
-    // The outgoing question blurs away first, then the next one sharpens in,
-    // so two questions are never fully visible together.
     return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 420),
-        switchInCurve: DSMotion.contentIn,
-        switchOutCurve: DSMotion.contentOut,
+        duration: DSMotion.fast,
+        switchInCurve: DSMotion.effects,
+        switchOutCurve: DSMotion.exit,
         transitionBuilder: (child, animation) =>
-            BlurThrough(enter: animation, child: child),
+            FadeTransition(opacity: animation, child: child),
         layoutBuilder: (current, previous) =>
             Stack(alignment: Alignment.topCenter, children: [
               for (final child in previous)
@@ -259,12 +251,10 @@ class _OnboardingContinueButtonState extends State<OnboardingContinueButton> {
   Future<void> _continue() async {
     final action = widget.onPressed;
     if (_working || widget.loading || action == null) return;
-    final duration = DSMotion.duration(context, DSMotion.pageTransition);
+    final duration = DSMotion.duration(context, DSMotion.fast);
     setState(() => _working = true);
     try {
-      // Render the disabled state before work begins, including synchronous steps.
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      // Start on the tap. The short lock covers the transition and any save.
       final transition = Completer<void>();
       _transitionDone = transition;
       _transitionTimer = Timer(duration, transition.complete);

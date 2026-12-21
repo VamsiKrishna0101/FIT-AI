@@ -41,8 +41,9 @@ class OnboardingController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Changes are already in memory. Coalesce edits without blocking navigation.
-  void checkpoint() {
+  void checkpoint({bool preserveStarterPlan = false}) {
     if (!ready || _finished || _disposed) return;
+    if (!preserveStarterPlan) draft.starterPlanToken = null;
     _dirty = true;
     _timer?.cancel();
     _timer = Timer(saveDelay, _saveInBackground);

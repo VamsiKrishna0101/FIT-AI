@@ -12,6 +12,7 @@ import '../repositories/food_planning_repository.dart';
 import '../views/meal_portion_view.dart' show mealSlotLabel;
 import '../views/food_routine_view.dart';
 import 'meal_food_picker.dart';
+import '../../subscription/pro_access.dart';
 
 class _PlannedFood extends StatelessWidget {
   final Map entry;
@@ -119,6 +120,7 @@ class _PlannedMealsSectionState extends State<PlannedMealsSection> {
   }
 
   Future<void> _act(Map meal, String action) async {
+    if (!await ensurePro(context, ProFeature.food) || !mounted) return;
     if (_busy != null) return;
     Map<String, dynamic>? replacement;
     if (action == 'REPLACE') {
@@ -149,6 +151,7 @@ class _PlannedMealsSectionState extends State<PlannedMealsSection> {
   }
 
   Future<void> _openRoutine() async {
+    if (!await ensurePro(context, ProFeature.food) || !mounted) return;
     await Navigator.push(context, AppPageRoute(page: const FoodRoutineView()));
     if (mounted) {
       await _load();

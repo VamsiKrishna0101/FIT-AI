@@ -15,6 +15,14 @@ Widget screen(FutureOr<void> Function() action) => MaterialApp(
         children: const []));
 
 void main() {
+  testWidgets('A question advances on the tap without waiting for another frame',
+      (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(screen(() => calls++));
+    await tester.tap(find.text('Continue'));
+    expect(calls, 1);
+    await tester.pumpAndSettle();
+  });
   testWidgets(
       'Continue locks immediately and stays busy until the save finishes',
       (tester) async {
@@ -52,7 +60,7 @@ void main() {
     await tester.tap(button);
     await tester.pump(const Duration(milliseconds: 90));
     expect(part, 1);
-    expect(find.text('Continuing…'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();

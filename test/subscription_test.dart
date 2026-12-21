@@ -260,7 +260,8 @@ void main() {
     }
   });
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(
+        {'setcraft_free_steps_v1_member': 3});
     FlutterSecureStorage.setMockInitialValues(
         {'fitai_access_token': 'test-session', 'fitai_user_id': 'member'});
   });
@@ -399,57 +400,20 @@ void main() {
             allowTrial: true, expectedPeriod: 'P1M'),
         isNull);
   });
-  testWidgets('RevenueCat opens once and keeps canceled membership locked',
-      (tester) async {
-    final service = PreviewMembership(trial: false);
-    service.access = SubscriptionAccess(
-        {...accessData('available'), 'billingProvider': 'revenuecat'});
-    await tester
-        .pumpWidget(app(SubscriptionView(service: service, blocking: true)));
-    await tester.pumpAndSettle();
-    expect(service.purchases, 1);
-    expect(service.access!.hasAccess, false);
-    service.notifyListeners();
-    await tester.pumpAndSettle();
-    expect(service.purchases, 1);
-  });
-  testWidgets('RevenueCat entry honors onboarding validation', (tester) async {
-    final service = PreviewMembership(trial: false);
-    service.access = SubscriptionAccess(
-        {...accessData('available'), 'billingProvider': 'revenuecat'});
-    var validations = 0;
-    await tester.pumpWidget(app(SubscriptionView(
-      service: service,
-      blocking: true,
-      beforePurchase: () async {
-        validations++;
-        return false;
-      },
-    )));
-    await tester.pumpAndSettle();
-    expect(validations, 1);
-    expect(service.purchases, 0);
-    expect(service.access!.hasAccess, false);
-  });
   testWidgets('price is visible, annual and monthly update the same checkout',
       (tester) async {
     final service = PreviewMembership();
     await tester.pumpWidget(app(SubscriptionView(service: service)));
     await tester.pumpAndSettle();
-    expect(find.text('14 days free, then €99.99/year. Auto-renews.'),
-        findsOneWidget);
+    expect(find.text('14 days free, then €99.99/year'), findsOneWidget);
     expect(find.text('Not now'), findsNothing);
-    // The 4 membership benefits; the trial timeline follows the plans.
-    expect(find.byIcon(Icons.check_rounded), findsAtLeastNWidgets(4));
-    expect(find.byIcon(Icons.remove_rounded), findsNothing);
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('membership-monthly')), 150,
         scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('membership-monthly')));
     await tester.pumpAndSettle();
-    expect(find.text('14 days free, then €12.99/month. Auto-renews.'),
-        findsOneWidget);
+    expect(find.text('14 days free, then €12.99/month'), findsOneWidget);
     await tester.tap(find.text('Start my 14-day trial'));
     await tester.pumpAndSettle();
     expect(service.selected, 'monthly');
@@ -467,64 +431,44 @@ void main() {
   });
   testWidgets('App Review 3.1.2: paywall says what each plan includes',
       (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final service = PreviewMembership(iPhone: true);
     await tester.pumpWidget(app(SubscriptionView(service: service)));
     await tester.pumpAndSettle();
+    // The name of the subscription, and what is free next to what is Pro.
+    expect(find.text('Setcraft Pro'), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
-    for (final benefit in membershipBenefits) {
-      expect(find.text(benefit), findsOneWidget);
+    for (final (row, _) in membershipRows) {
+      expect(find.text(row), findsOneWidget);
     }
-    final scroll = find.byType(Scrollable).last;
+    // Retired features must never be sold.
+    expect(find.textContaining('scan'), findsNothing);
     await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-annual')), 150,
-        scrollable: scroll);
-    expect(find.textContaining('12 months of training plans, workouts'),
-        findsOneWidget);
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-terms')), 150,
-        scrollable: scroll);
-    await tester.pumpAndSettle();
-    expect(
-        find.text(
-            'annual is a 1-year subscription that renews automatically for €99.99/year. It includes training plans, guided workouts, nutrition tracking and body scans for the whole year.'),
-        findsOneWidget);
-    expect(
-        find.text(
-            'It starts with a 14-day free trial. Payment is charged to your App Store account when the trial ends.'),
-        findsOneWidget);
-    expect(
-        find.textContaining(
-            'canceled at least 24 hours before the end of the current period'),
-        findsOneWidget);
-    expect(find.text('Terms of Use (EULA)'), findsOneWidget);
-    expect(find.text('Privacy Policy'), findsOneWidget);
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-monthly')), -150,
-        scrollable: scroll);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('membership-monthly')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-terms')), 150,
-        scrollable: scroll);
-    expect(
-        find.textContaining(
-            'monthly is a 1-month subscription that renews automatically for €12.99/month.'),
-        findsOneWidget);
-  });
-  testWidgets('paid plan without a trial says when payment is charged',
-      (tester) async {
-    await tester.pumpWidget(app(SubscriptionView(
-        service: PreviewMembership(state: 'expired', trial: false))));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-terms')), 150,
+        find.byKey(const ValueKey('membership-monthly')), 150,
         scrollable: find.byType(Scrollable).last);
+    expect(find.text('12 months of full Pro'), findsOneWidget);
+    expect(find.text('1 month of full Pro'), findsOneWidget);
+    expect(find.text('€99.99'), findsOneWidget);
+    expect(find.text('€12.99'), findsOneWidget);
+    // The billed price is the largest pricing text, above trial wording.
+    double size(Finder text) => tester.widget<Text>(text).style!.fontSize!;
+    final price = size(find.text('€99.99'));
+    expect(price,
+        greaterThan(size(find.text('Train free.\nGo further with Pro.'))));
     expect(
-        find.text(
-            'Payment is charged to your Google Play account at confirmation of purchase.'),
+        price, greaterThan(size(find.text('14 days free, then €99.99/year'))));
+    // Renewal and legal links stay on screen without scrolling.
+    expect(
+        find
+            .text(
+                'Renews automatically until canceled. Cancel in App Store settings at least 24 hours before renewal.')
+            .hitTestable(),
         findsOneWidget);
-    expect(find.textContaining('14-day free trial'), findsNothing);
+    for (final link in ['Restore', 'Terms of Use (EULA)', 'Privacy Policy']) {
+      expect(find.text(link).hitTestable(), findsOneWidget);
+    }
   });
   testWidgets(
       'App Review 3.1.2: subscribed accounts still see plans, prices and terms',
@@ -535,14 +479,12 @@ void main() {
     expect(find.text('Your membership is active'), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-access')), findsOneWidget);
     expect(find.byKey(const ValueKey('membership-included')), findsOneWidget);
-    expect(find.text('Membership plans'), findsOneWidget);
     await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-terms')), 150,
+        find.byKey(const ValueKey('membership-monthly')), 150,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('€99.99'), findsOneWidget);
     expect(find.text('€12.99'), findsOneWidget);
-    expect(find.textContaining('1-year subscription that renews automatically'),
-        findsOneWidget);
+    expect(find.text('Continue free'), findsNothing);
     // Opened from Settings (no onContinue): manage instead of a purchase.
     expect(find.text('Manage subscription'), findsOneWidget);
     expect(find.text('Start my 14-day trial'), findsNothing);
@@ -578,15 +520,7 @@ void main() {
         warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('Current plan'), findsOneWidget);
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-terms')), 150,
-        scrollable: scroll);
-    expect(find.textContaining('1-year subscription that renews automatically'),
-        findsOneWidget);
-    expect(
-        find.textContaining('1-month subscription that renews automatically'),
-        findsOneWidget);
-    expect(find.textContaining('at confirmation of purchase'), findsNothing);
+    expect(find.byKey(const ValueKey('membership-terms')), findsOneWidget);
     expect(find.text('Manage subscription'), findsOneWidget);
     expect(service.purchases, 0);
   });
@@ -602,33 +536,17 @@ void main() {
     expect(find.text('Connection failed. Please retry.'), findsOneWidget);
     expect(continued, false);
   });
-  testWidgets(
-      'Membership emphasizes price without a hero image or trial timeline',
+  testWidgets('The paywall stays short: no image, timeline or details box',
       (tester) async {
     await tester
         .pumpWidget(app(SubscriptionView(service: PreviewMembership())));
     await tester.pumpAndSettle();
-    expect(find.text('SETCRAFT'), findsOneWidget);
-    expect(find.text('Account'), findsNothing);
-    expect(find.text('Your first 14 days are free'), findsOneWidget);
-    expect(find.text('Today:'), findsNothing);
-    expect(find.text('Day 14:'), findsNothing);
+    expect(find.text('Train free.\nGo further with Pro.'), findsOneWidget);
     expect(find.text('Start my 14-day trial'), findsOneWidget);
-    // App Review 3.1.2(c): what the subscription includes is shown even
-    // when a free trial is offered.
-    expect(find.text("What's included"), findsOneWidget);
-    expect(
-        find.text('Weekly training plans built for your goal'), findsOneWidget);
-    expect(find.text('Choose your membership', skipOffstage: false),
-        findsOneWidget);
     expect(find.byType(Image), findsNothing);
+    expect(find.text('Day 1'), findsNothing);
+    expect(find.text('Subscription details'), findsNothing);
     expect(find.text('We couldn’t load your plans.'), findsNothing);
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('membership-trial-timeline')), 150,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.text('Day 1'), findsOneWidget);
-    expect(find.text('Day 12'), findsOneWidget);
-    expect(find.text('Day 14'), findsOneWidget);
   });
   testWidgets(
       'Missing billing setup has a clear availability state and never opens checkout',
@@ -642,7 +560,7 @@ void main() {
     expect(find.text('Payment is unavailable right now'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('We couldn’t load your plans.'), findsNothing);
-    expect(find.text('Your first 14 days are free'), findsNothing);
+    expect(find.textContaining('14 days free'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(service.selected, isNull);
@@ -732,23 +650,22 @@ void main() {
     await store.stream.close();
   });
   testWidgets(
-      'root gate has no dashboard bypass and responds to verified expiry',
+      'root gate opens for Pro, and shows the paywall once after expiry',
       (tester) async {
     final service = PreviewMembership();
-    await tester.pumpWidget(app(SubscriptionGate(
-        service: service, child: const Text('PRIVATE DASHBOARD'))));
+    await tester.pumpWidget(app(
+        SubscriptionGate(service: service, child: const Text('DASHBOARD'))));
     await tester.pumpAndSettle();
-    expect(find.text('PRIVATE DASHBOARD'), findsNothing);
-    expect(find.text('Not now'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('PRIVATE DASHBOARD'), findsNothing);
+    expect(find.text('DASHBOARD'), findsNothing);
     service.verified('trial');
     await tester.pumpAndSettle();
-    expect(find.text('PRIVATE DASHBOARD'), findsOneWidget);
+    expect(find.text('DASHBOARD'), findsOneWidget);
     service.verified('expired');
     await tester.pumpAndSettle();
-    expect(find.text('PRIVATE DASHBOARD'), findsNothing);
+    expect(find.text('DASHBOARD'), findsNothing);
+    await tester.tap(find.text('Continue free'));
+    await tester.pumpAndSettle();
+    expect(find.text('DASHBOARD'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     service.dispose();
   });
@@ -806,31 +723,29 @@ void main() {
     service.dispose();
     await store.stream.close();
   });
-  testWidgets('expiry also locks a detail route until access is restored',
+  testWidgets('a refused Pro action offers Pro over the open screen',
       (tester) async {
     final navigation = GlobalKey<NavigatorState>();
-    final service = PreviewMembership(state: 'trial');
+    final service = PreviewMembership();
     await tester.pumpWidget(MaterialApp(
         navigatorKey: navigation,
         home: SubscriptionGate(
             service: service,
             child: const Scaffold(body: Text('ACCOUNT HOME')))));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue free'));
+    await tester.pumpAndSettle();
     unawaited(navigation.currentState!.push(MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('OPEN DETAIL')))));
     await tester.pumpAndSettle();
-    service.verified('expired');
-    ApiClient.subscriptionRequired.value++;
+    ApiClient.subscriptionRequired.value += 2;
     await tester.pumpAndSettle();
-    expect(find.text('OPEN DETAIL'), findsNothing);
-    expect(find.byType(SubscriptionView), findsOneWidget);
-    await tester.binding.handlePopRoute();
+    // One closable sheet; the member's screen is still there.
+    expect(find.byKey(const ValueKey('pro-sheet')), findsOneWidget);
+    expect(find.text('OPEN DETAIL'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('membership-close')));
     await tester.pumpAndSettle();
-    expect(find.text('OPEN DETAIL'), findsNothing);
-    service.verified('trial');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open my plan'));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pro-sheet')), findsNothing);
     expect(find.text('OPEN DETAIL'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     service.dispose();
@@ -956,8 +871,7 @@ void main() {
                     child: const Text('Plan preview')))))));
     await tester.tap(find.text('Plan preview'));
     await tester.pumpAndSettle();
-    expect(find.text('Cancel anytime in App Store'), findsOneWidget);
-    expect(find.text('Cancel anytime in App Store'), findsOneWidget);
+    expect(find.textContaining('Cancel in App Store settings'), findsOneWidget);
     expect(find.textContaining('Google Play'), findsNothing);
     expect(find.textContaining('Apple Pay'), findsNothing);
     expect(find.byKey(const ValueKey('membership-close')), findsOneWidget);
@@ -975,12 +889,6 @@ void main() {
       file.writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
     });
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    expect(find.text('Privacy & data'), findsOneWidget);
-    expect(find.text('Sign out'), findsOneWidget);
-    Navigator.of(tester.element(find.text('Sign out'))).pop();
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('membership-close')));
     await tester.pumpAndSettle();
     expect(find.text('Plan preview'), findsOneWidget);

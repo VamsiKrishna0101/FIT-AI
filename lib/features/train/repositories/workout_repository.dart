@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/endpoints.dart';
 import '../../../core/storage/local_cache.dart';
 import '../../today/repositories/today_repository.dart';
+import '../../mochi/mochi_repository.dart';
 import '../models/workout_exercise_models.dart';
 import '../models/exercise_catalog_page.dart';
 import '../../../core/localization/language_manager.dart';
@@ -100,6 +101,8 @@ class WorkoutRepository {
       String? equipment,
       String? mediaGender,
       String? difficulty,
+      String? muscle,
+      String? gear,
       bool forceRefresh = false}) async {
     final owner = await _ensureCatalogOwner();
     final revision = _catalogRevision;
@@ -112,6 +115,8 @@ class WorkoutRepository {
       if (equipment != null) 'equipment': equipment,
       if (mediaGender != null) 'mediaGender': mediaGender,
       if (difficulty != null) 'difficulty': difficulty,
+      if (muscle != null) 'muscle': muscle,
+      if (gear != null) 'gear': gear,
     };
     final key =
         '$owner:$revision:$locale:${Uri(queryParameters: query.map((key, value) => MapEntry(key, value.toString()))).query}';
@@ -147,6 +152,27 @@ class WorkoutRepository {
       return await future;
     } finally {
       if (identical(_pageRequests[key], future)) _pageRequests.remove(key);
+    }
+  }
+
+  /// Exercise count per library muscle tile; the last answer is kept offline.
+  Future<Map<String, int>> getMuscleCounts() async {
+    const key = 'exercise_muscle_counts_v1';
+    try {
+      final response = await ApiClient.shared
+          .get<Map<String, dynamic>>(Endpoints.workoutExerciseMuscles);
+      final counts = {
+        for (final row in (response.data!['data'] as List).cast<Map>())
+          row['id'].toString(): (row['count'] as num).toInt()
+      };
+      unawaited(LocalCache.shared
+          .saveJson(key, counts)
+          .catchError((Object _) {}));
+      return counts;
+    } catch (_) {
+      final cached = await LocalCache.shared.getJson(key);
+      if (cached == null) rethrow;
+      return cached.map((k, v) => MapEntry(k, (v as num).toInt()));
     }
   }
 
@@ -288,6 +314,8 @@ class WorkoutRepository {
         TodayRepository.shared
             .fetchFresh(forceRefresh: true)
             .catchError((_) => null);
+        // Ticking the day's last exercise earns Mochi XP.
+        unawaited(MochiRepository.shared.refresh(force: true));
         return true;
       }
     } catch (_) {
@@ -404,6 +432,9 @@ class WorkoutRepository {
   }
 
   // ── Add Item to Today's Plan (DB Exercise or Custom) ─────────────────────────
+  /// The server's reason the last [addWorkoutItem] failed, when it gave one.
+  String? lastAddError;
+
   Future<bool> addWorkoutItem({
     String? workoutId,
     Map<String, dynamic>? customExercise,
@@ -412,6 +443,7 @@ class WorkoutRepository {
     double targetWeight = 0.0,
     int restSeconds = 60,
   }) async {
+    lastAddError = null;
     try {
       final payload = <String, dynamic>{
         'userWorkoutId': _currentPlan?.id,
@@ -441,6 +473,12 @@ class WorkoutRepository {
             .catchError((_) => null);
         return true;
       }
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final message = body is Map ? body['error'] : null;
+      lastAddError = message is String && message.trim().isNotEmpty
+          ? message.trim()
+          : null;
     } catch (_) {}
     return false;
   }

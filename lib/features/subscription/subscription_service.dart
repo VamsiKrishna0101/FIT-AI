@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
@@ -32,6 +33,34 @@ class SubscriptionAccess {
   int get daysRemaining => trialEnd == null
       ? 0
       : (trialEnd!.difference(now).inSeconds / 86400).ceil().clamp(0, 14);
+}
+
+/// The creator code this account keeps for later. The app never says what a
+/// code is worth: only the store shows the price.
+@immutable
+class CreatorCode {
+  final String? code;
+
+  /// False when the code was switched off after it was saved.
+  final bool usable;
+
+  /// The same code exists in the App Store, so Apple's page can open with it.
+  final bool inAppStore;
+
+  /// Codes can be added or changed until the first subscription.
+  final bool canChange;
+  const CreatorCode(
+      {this.code,
+      this.usable = false,
+      this.inAppStore = false,
+      this.canChange = true});
+  static CreatorCode? from(Object? data) => data is Map
+      ? CreatorCode(
+          code: data['code'] as String?,
+          usable: data['usable'] == true,
+          inAppStore: data['inAppStore'] == true,
+          canChange: data['canChange'] == true)
+      : null;
 }
 
 /// A free first pricing phase must never replace the renewal price.
@@ -90,6 +119,9 @@ class SubscriptionService extends ChangeNotifier {
   bool busy = false, storeReady = false, awaitingConfirmation = false;
   SubscriptionCatalogIssue? catalogIssue;
   String? catalogError;
+
+  /// Null until a server that knows creator codes has answered.
+  CreatorCode? creatorCode;
 
   /// The store product a member is subscribed to, when the store reports it.
   String? activeProductId;
@@ -150,6 +182,8 @@ class SubscriptionService extends ChangeNotifier {
     final result = await api
         .post<Map<String, dynamic>>('/api/subscription/revenuecat/sync');
     if (owner != await SecureSessionStore.shared.userId) return;
+    creatorCode =
+        CreatorCode.from(result.data!['data']['creatorCode']) ?? creatorCode;
     access =
         SubscriptionAccess(Map<String, dynamic>.from(result.data!['data']));
     notifyListeners();
@@ -233,6 +267,7 @@ class SubscriptionService extends ChangeNotifier {
       catalogIssue = null;
       catalogError = null;
       activeProductId = null;
+      creatorCode = null;
       _owner = owner;
     }
     if (owner == null) {
@@ -243,6 +278,7 @@ class SubscriptionService extends ChangeNotifier {
         '/api/subscription/status',
         queryParameters: {'platform': ios ? 'ios' : 'android'});
     if (owner != await SecureSessionStore.shared.userId) return;
+    creatorCode = CreatorCode.from(response.data!['data']['creatorCode']);
     access =
         SubscriptionAccess(Map<String, dynamic>.from(response.data!['data']));
     notifyListeners();
@@ -639,6 +675,70 @@ class SubscriptionService extends ChangeNotifier {
     }
   }
 
+  Future<void> saveCreatorCode(String code) => _creatorCode(() => api
+      .put<Map<String, dynamic>>('/api/subscription/creator-code',
+          data: {'code': code.trim()}));
+  Future<void> removeCreatorCode() => _creatorCode(
+      () => api.delete<Map<String, dynamic>>('/api/subscription/creator-code'));
+
+  Future<void> _creatorCode(
+      Future<Response<Map<String, dynamic>>> Function() request) async {
+    final owner = await SecureSessionStore.shared.userId;
+    final response = await request();
+    if (owner != await SecureSessionStore.shared.userId) return;
+    creatorCode = CreatorCode.from(response.data!['data']);
+    notifyListeners();
+  }
+
+  static String creatorCodeError(Object failure) {
+    if (failure is DioException && failure.response?.data is Map) {
+      final text = failure.response!.data['error'];
+      if (text is String) return text;
+    }
+    return 'Could not save your code. Check your connection and try again.';
+  }
+
+  /// Opens Apple's own page with the saved code filled in. Apple shows the
+  /// price there; without that page, Apple's code sheet opens instead.
+  Future<void> redeemSavedCode() => _run(() async {
+        final code = creatorCode;
+        if (!canRedeemCode || code?.code == null || !code!.inAppStore) {
+          throw StateError('Codes can be redeemed in the App Store app.');
+        }
+        final owner = await SecureSessionStore.shared.userId;
+        if (owner == null) throw StateError('Please sign in again.');
+        await _configureRevenueCat();
+        _watchRedemption(owner);
+        _syncOnReturn(owner);
+        var opened = false;
+        try {
+          opened = await launchUrl(savedCodeUrl(code.code!),
+              mode: LaunchMode.externalApplication);
+        } catch (_) {/* Apple's sheet opens below. */}
+        if (!opened) {
+          _returning?.dispose();
+          _returning = null;
+          await rc.Purchases.presentCodeRedemptionSheet();
+        }
+      });
+
+  static Uri savedCodeUrl(String code) => Uri.https('apps.apple.com', '/redeem',
+      {'ctx': 'offercodes', 'id': '6831456886', 'code': code});
+
+  AppLifecycleListener? _returning;
+
+  /// A code used in the App Store app reaches this app only after a sync.
+  void _syncOnReturn(String owner) {
+    _returning?.dispose();
+    _returning = AppLifecycleListener(onResume: () {
+      _returning?.dispose();
+      _returning = null;
+      unawaited(rc.Purchases.syncPurchasesForResult()
+          .then((_) => _syncRevenueCat(owner))
+          .catchError((Object _) {/* Restore and the next refresh remain. */}));
+    });
+  }
+
   /// Offer codes (e.g. SANTA) are redeemed in Apple's own sheet, iOS only.
   bool get canRedeemCode => ios && _usesRevenueCat;
   rc.CustomerInfoUpdateListener? _codeListener;
@@ -740,6 +840,7 @@ class SubscriptionService extends ChangeNotifier {
   @override
   void dispose() {
     _purchases?.cancel();
+    _returning?.dispose();
     _stopWatchingRedemption();
     super.dispose();
   }

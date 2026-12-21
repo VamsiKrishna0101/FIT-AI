@@ -97,6 +97,21 @@ void main() {
     if (settle) await tester.pumpAndSettle();
   }
 
+  Future<void> pick(WidgetTester tester, String menu, String item) async {
+    await tester.tap(find.byKey(ValueKey(menu)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(item)));
+    await tester.pumpAndSettle();
+  }
+
+  // The start screen only offers muscles; searching shows exercises.
+  Future<void> list(WidgetTester tester, [String query = 'Exercise']) async {
+    await tester.enterText(find.byKey(const ValueKey('exercise-search')), query);
+    await tester.pumpAndSettle();
+    controller(tester).jumpTo(0);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
       'All pages append without jumps, dates, row add buttons or pagination controls',
       (tester) async {
@@ -110,6 +125,9 @@ void main() {
           return page(all, number);
         })));
     await tester.pumpAndSettle();
+    expect(calls, isEmpty); // The start screen loads no exercises.
+    expect(find.text('All exercises'), findsNothing);
+    await list(tester);
     expect(calls, [1]);
     expect(find.text('Sunday, October 18'), findsNothing);
     expect(find.text('Find your next movement'), findsNothing);
@@ -122,8 +140,7 @@ void main() {
     await bottom(tester);
     expect(calls, [1, 2]);
     expect(controller(tester).offset, closeTo(firstEnd, 1));
-    controller(tester).jumpTo(0);
-    await tester.pumpAndSettle();
+    await list(tester);
     expect(find.text('Exercise 000'), findsOneWidget);
     await bottom(tester);
     expect(calls, [1, 2, 3]);
@@ -147,11 +164,11 @@ void main() {
           return page(all, number);
         })));
     await tester.pumpAndSettle();
+    await list(tester);
     await bottom(tester);
     expect(find.text('Could not load more exercises.'), findsOneWidget);
     expect(calls, [1, 2]);
-    controller(tester).jumpTo(0);
-    await tester.pumpAndSettle();
+    await list(tester);
     expect(find.text('Exercise 000'), findsOneWidget);
     await bottom(tester);
     expect(calls, [1, 2]);
@@ -175,6 +192,7 @@ void main() {
           return page(List.generate(50, exercise), number);
         })));
     await tester.pumpAndSettle();
+    await list(tester);
     await bottom(tester, settle: false);
     await tester.enterText(
         find.byKey(const ValueKey('exercise-search')), 'new');
@@ -200,6 +218,7 @@ void main() {
           submits++;
         })));
     await tester.pumpAndSettle();
+    await list(tester);
     await tester.tap(find.byKey(const ValueKey('add-exercise-item-0')));
     await bottom(tester);
     await bottom(tester);
@@ -234,6 +253,7 @@ void main() {
         browseSelect: true,
         initialExercises: List.generate(8, exercise))));
     await tester.pumpAndSettle();
+    await list(tester);
     expect(
         find.byKey(const ValueKey('confirm-exercise-selection')), findsNothing);
     for (final i in [0, 2, 3]) {
@@ -260,26 +280,27 @@ void main() {
           return exercise.id != 'item-1' || !fail;
         })));
     await tester.pumpAndSettle();
+    await list(tester);
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byKey(ValueKey('add-exercise-item-$i')));
     }
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm-exercise-selection')));
     await tester.pumpAndSettle();
-    expect(calls, ['item-0', 'item-1']);
+    // A refused exercise no longer stops the ones after it.
+    expect(calls, ['item-0', 'item-1', 'item-2']);
     expect(notifications, 1);
     await tester.pumpAndSettle();
-    expect(find.text('Add 2 exercises'), findsOneWidget);
+    expect(find.text('Add 1 exercise'), findsOneWidget);
     fail = false;
     await tester.tap(find.byKey(const ValueKey('confirm-exercise-selection')));
     await tester.pumpAndSettle();
-    expect(calls, ['item-0', 'item-1', 'item-1', 'item-2']);
+    expect(calls, ['item-0', 'item-1', 'item-2', 'item-1']);
     expect(notifications, 2);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'Filters fit enlarged German text and stay usable with the keyboard',
+  testWidgets('Muscles and chips fit enlarged German text on a small phone',
       (tester) async {
     phone(tester, width: 320, height: 700);
     await tester.pumpWidget(app(
@@ -289,76 +310,83 @@ void main() {
         locale: 'de',
         scale: 1.8));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
+    expect(find.text('Muskelgruppen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exercise-filters')), findsNothing);
+    await capture(tester, 'exercise-library-start-large');
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-chest')));
     await tester.pumpAndSettle();
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('demo-filter-female')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('demo-filter-female')));
-    await capture(tester, 'exercise-browser-filters-large');
-    await tester.tap(find.text('Filter anwenden'));
-    await tester.pumpAndSettle();
+    expect(find.text('Brust'), findsWidgets);
     expect(find.text('Exercise 001'), findsNothing);
-    await capture(tester, 'exercise-browser-large');
+    await pick(tester, 'gear-filter', 'gear-filter-dumbbell');
+    await tester.pumpAndSettle();
+    await capture(tester, 'exercise-library-muscle-large');
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('exercise-search')), findsOneWidget);
   });
 
-  testWidgets(
-      'One filter sheet applies muscle and equipment and preserves search',
+  testWidgets('A muscle tile, equipment chips and Beginner narrow the grid',
       (tester) async {
     phone(tester);
+    final loads = <String>[];
     await tester.pumpWidget(app(ExerciseLibraryView(
         onExerciseAdded: () {}, initialExercises: List.generate(8, exercise))));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('exercise-muscle-filter')), findsNothing);
-    expect(
-        find.byKey(const ValueKey('exercise-equipment-filter')), findsNothing);
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-    await tester.enterText(
-        find.byKey(const ValueKey('exercise-search')), 'Exercise');
+    expect(find.text('4 exercises'), findsNWidgets(2)); // Chest and Lats.
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-chest')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('exercise-filters-active')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('filter-Difficulty-BEGINNER')));
-    await tester
-        .tap(find.byKey(const ValueKey('filter-Muscle group-Chest')));
-    await tester
-        .tap(find.byKey(const ValueKey('filter-Equipment-Dumbbell')));
-    await tester.pumpAndSettle();
-    await capture(tester, 'exercise-filters-consolidated');
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(
-        find.byKey(const ValueKey('exercise-filters-active')), findsOneWidget);
+    expect(find.byKey(const ValueKey('exercise-muscle-title-chest')),
+        findsOneWidget);
+    expect(find.text('Exercise 000'), findsOneWidget);
     expect(find.text('Exercise 001'), findsNothing);
+    expect(find.byKey(const ValueKey('exercise-muscle-badge-item-0')),
+        findsOneWidget);
+    await pick(tester, 'gear-filter', 'gear-filter-bodyweight');
+    await tester.pumpAndSettle();
+    expect(find.text('Exercise 000'), findsNothing);
+    expect(find.text('Reset filters'), findsOneWidget);
+    await pick(tester, 'gear-filter', 'gear-filter-dumbbell');
+    await pick(tester, 'level-filter', 'level-filter-BEGINNER');
+    await tester.pumpAndSettle();
+    expect(find.text('Exercise 000'), findsOneWidget);
     expect(find.text('Exercise 002'), findsNothing);
     expect(find.text('Exercise 004'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-    expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('exercise-search')))
-            .controller!
-            .text,
-        'Exercise');
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
+    await capture(tester, 'exercise-library-muscle');
+    // Back returns to the muscles instead of leaving the library.
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reset filters'));
-    await tester.tap(find.byType(CloseButton));
+    expect(find.byKey(const ValueKey('muscle-tile-chest')), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('exercise-search')), 'Exercise 00');
     await tester.pumpAndSettle();
-    expect(
-        find.byKey(const ValueKey('exercise-filters-active')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('exercise-filters')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reset filters'));
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('exercise-filters-active')), findsNothing);
+    expect(find.text('Muscle groups'), findsNothing);
     expect(find.text('Exercise 001'), findsOneWidget);
+    await capture(tester, 'exercise-library-search');
+    await tester.enterText(
+        find.byKey(const ValueKey('exercise-search')), 'zercher');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('create-custom-exercise')),
+        findsOneWidget);
+    expect(loads, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Muscle and equipment ids reach the page loader', (tester) async {
+    phone(tester);
+    final calls = <String>[];
+    await tester.pumpWidget(app(ExerciseLibraryView(
+        onExerciseAdded: () {},
+        pageLoader: (number, search, muscle, gear, gender, refresh) async {
+          calls.add('$muscle/$gear');
+          return page(List.generate(4, exercise), number);
+        })));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('muscle-tile-lats')));
+    await tester.pumpAndSettle();
+    await pick(tester, 'gear-filter', 'gear-filter-cable');
+    await tester.pumpAndSettle();
+    expect(calls, ['lats/null', 'lats/cable']);
   });
 
   testWidgets(
@@ -414,6 +442,10 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
+    await list(tester, 'Dumbbell');
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pumpAndSettle();
     expect(find.byType(Image), findsNWidgets(3));
     await capture(tester, 'exercise-browser-cards-premium');
     await tester.pumpWidget(app(ExerciseLibraryView(
@@ -422,6 +454,7 @@ void main() {
         initialExercises: exercises,
         onSelectMany: (_) {})));
     await tester.pumpAndSettle();
+    await list(tester, 'Dumbbell');
     await tester.tap(find.byKey(const ValueKey('add-exercise-preview-0')));
     await tester.tap(find.byKey(const ValueKey('add-exercise-preview-1')));
     await tester.pumpAndSettle();

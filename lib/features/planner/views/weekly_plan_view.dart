@@ -21,6 +21,7 @@ import '../../body_scan/views/body_entry_view.dart';
 import 'widgets/plan_schedule_sheet.dart';
 import 'widgets/weekly_measurement_prompt_sheet.dart';
 import '../../profile/views/ai_sharing_consent.dart';
+import '../../subscription/pro_access.dart';
 
 class WeeklyPlanView extends StatefulWidget {
   final WeeklyPlanRepository? repository;
@@ -179,6 +180,7 @@ class _WeeklyPlanViewState extends State<WeeklyPlanView> {
 
   Future<void> _generate() async {
     if (_busy || _choosingSchedule || _running || !_canGenerate) return;
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     setState(() {
       _choosingSchedule = true;
       _error = null;
@@ -398,6 +400,7 @@ class _WeeklyPlanViewState extends State<WeeklyPlanView> {
 
   Future<void> _activate() async {
     if (_busy || _selected == null) return;
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;

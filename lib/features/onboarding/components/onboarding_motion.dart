@@ -8,62 +8,6 @@ import 'onboarding_coach.dart';
 bool _animate(BuildContext context) =>
     OnboardingCoach.liveMotion && !DSMotion.reduced(context);
 
-/// Options arrive one after another, rising softly into place.
-class StaggeredEntrance extends StatefulWidget {
-  final int index;
-  final Widget child;
-  const StaggeredEntrance(
-      {super.key, required this.index, required this.child});
-
-  @override
-  State<StaggeredEntrance> createState() => _StaggeredEntranceState();
-}
-
-class _StaggeredEntranceState extends State<StaggeredEntrance>
-    with SingleTickerProviderStateMixin {
-  static const _step = 55, _each = 380, _maxStagger = 8;
-  late final _controller = AnimationController(
-      vsync: this,
-      duration: Duration(
-          milliseconds:
-              _each + math.min(widget.index, _maxStagger) * _step + 120));
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (_animate(context)) {
-      _controller.forward();
-    } else {
-      _controller.value = 1;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final total = _controller.duration!.inMilliseconds;
-    final start = (120 + math.min(widget.index, _maxStagger) * _step) / total;
-    final curve = CurvedAnimation(
-        parent: _controller,
-        curve: Interval(start.clamp(0.0, .9), 1, curve: Curves.easeOutCubic));
-    return AnimatedBuilder(
-        animation: curve,
-        child: widget.child,
-        builder: (context, child) => Opacity(
-            opacity: curve.value,
-            child: Transform.translate(
-                offset: Offset(0, 14 * (1 - curve.value)), child: child)));
-  }
-}
-
 /// The name being typed, as a row of squishy coloured letter tiles that pop
 /// in one by one.
 class NameLetterTiles extends StatelessWidget {

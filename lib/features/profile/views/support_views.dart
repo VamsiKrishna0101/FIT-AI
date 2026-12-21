@@ -170,7 +170,7 @@ class _HelpSupportViewState extends State<HelpSupportView> {
                   'Missing health data? Check Health connection in Settings.'),
               SettingsNotice(
                   'Create your next plan after seven days. Previous weeks stay saved.'),
-              SettingsNotice('Manage billing in Settings → Setcraft Premium.'),
+              SettingsNotice('Manage billing in Settings → Setcraft Pro.'),
             ]),
         SettingsGroup(dividerIndent: 16, children: [
           // iOS uses only Apple's own review prompt.

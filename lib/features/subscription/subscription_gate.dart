@@ -2,17 +2,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/branding/setcraft_launch_screen.dart';
 import '../../core/network/api_client.dart';
-import '../../core/navigation/onboarding_page_route.dart';
+import 'free_steps.dart';
+import 'pro_access.dart';
 import 'subscription_service.dart';
 import 'subscription_view.dart';
 
-/// Dashboard access requires a current, server-confirmed entitlement.
+/// Opens the app for Pro members and for anyone who chose "Continue free".
+/// Everyone else sees the paywall first. The server guards each Pro action.
 class SubscriptionGate extends StatefulWidget {
   final Widget child;
   final SubscriptionService? service;
   final SubscriptionPreparation? preparation;
+  final Future<void> Function()? enableReminders;
   const SubscriptionGate(
-      {super.key, required this.child, this.service, this.preparation});
+      {super.key,
+      required this.child,
+      this.service,
+      this.preparation,
+      this.enableReminders});
 
   @override
   State<SubscriptionGate> createState() => _SubscriptionGateState();
@@ -21,24 +28,26 @@ class SubscriptionGate extends StatefulWidget {
 class _SubscriptionGateState extends State<SubscriptionGate>
     with WidgetsBindingObserver {
   late final service = widget.service ?? SubscriptionService.shared;
-  bool _loaded = false;
-  bool _refreshing = false;
-  bool _presenting = false;
-  bool _hadAccess = false;
-  String? _error;
+  bool _loaded = false, _free = false, _refreshing = false;
   Timer? _timer;
+
+  bool get _hasAccess => service.access?.hasAccess == true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ApiClient.subscriptionRequired.addListener(_required);
+    service.addListener(_accessChanged);
     final preparation = widget.preparation;
-    if (preparation != null &&
+    final prepared = preparation != null &&
         identical(preparation.service, service) &&
-        preparation.isCurrent) {
+        preparation.isCurrent;
+    if (prepared) {
+      // Sign-in already read the choice, so no second launch screen appears.
       _loaded = true;
-      _hadAccess = service.access?.hasAccess == true;
+      _free = FreeChoice.last;
+      _accessChanged();
     } else {
       _initialize();
     }
@@ -46,23 +55,26 @@ class _SubscriptionGateState extends State<SubscriptionGate>
   }
 
   Future<void> _initialize() async {
+    final free = await FreeChoice.made();
     try {
       await service.initialize();
-      if (mounted) {
-        setState(() {
-          _loaded = true;
-          _error = null;
-          _hadAccess = service.access?.hasAccess == true;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loaded = true;
-          _error = SubscriptionService.message(error);
-        });
-      }
+    } catch (_) {
+      // The paywall explains the problem and offers a retry. A member who
+      // chose the free version keeps training offline.
     }
+    if (!mounted) return;
+    setState(() {
+      _loaded = true;
+      _free = free && !_hasAccess;
+    });
+  }
+
+  /// Pro replaces the free choice, so a membership that ends later shows the
+  /// paywall once more before the member continues free.
+  void _accessChanged() {
+    if (!_hasAccess) return;
+    _free = false;
+    unawaited(FreeChoice.clear());
   }
 
   Future<void> _refresh() async {
@@ -70,53 +82,26 @@ class _SubscriptionGateState extends State<SubscriptionGate>
     _refreshing = true;
     try {
       await service.refresh();
-      if (mounted) setState(() => _error = null);
-    } catch (failure) {
-      if (mounted) {
-        setState(() => _error = SubscriptionService.message(failure));
-      }
+    } catch (_) {
+      // Keep the last confirmed state; the next refresh tries again.
     } finally {
       _refreshing = false;
-      if (mounted) _protectOpenRoute();
     }
   }
 
-  Future<void> _protectOpenRoute({bool requiredByApi = false}) async {
-    if (!mounted || _presenting) return;
-    if (service.access?.hasAccess == true) {
-      _hadAccess = true;
-      return;
-    }
-    // The root rebuild already protects Today. Cover any detail route that
-    // was opened before access expired, without discarding saved work.
-    if ((!_hadAccess && !requiredByApi) ||
-        ModalRoute.of(context)?.isCurrent != false) {
-      return;
-    }
-    _presenting = true;
-    try {
-      await Navigator.of(context).push(AppPageRoute<void>(
-          page: SubscriptionView(
-              service: service,
-              blocking: true,
-              onContinue: () {
-                if (mounted && service.access?.hasAccess == true) {
-                  setState(() => _error = null);
-                  Navigator.of(context).pop();
-                }
-              })));
-    } finally {
-      _presenting = false;
-    }
+  void _continueFree() {
+    setState(() => _free = true);
+    unawaited(FreeChoice.save());
   }
 
-  void _required() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) {
-        await _refresh();
-        if (mounted) _protectOpenRoute(requiredByApi: true);
-      }
-    });
+  /// The server refused a Pro action. Offer Pro over the open screen without
+  /// closing it or losing what was typed there.
+  Future<void> _required() async {
+    await _refresh();
+    if (!mounted || _hasAccess) return;
+    // The full paywall is already on screen.
+    if (!_free && ModalRoute.of(context)?.isCurrent != false) return;
+    await showProSheet(context, ProFeature.any, service: service);
   }
 
   @override
@@ -127,6 +112,7 @@ class _SubscriptionGateState extends State<SubscriptionGate>
   @override
   void dispose() {
     _timer?.cancel();
+    service.removeListener(_accessChanged);
     ApiClient.subscriptionRequired.removeListener(_required);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -135,21 +121,16 @@ class _SubscriptionGateState extends State<SubscriptionGate>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: service,
-      builder: (context, _) {
-        if (!_loaded) {
-          return const SetcraftLaunchScreen();
-        }
-        if (_error != null || service.access?.hasAccess != true) {
-          return SubscriptionView(
-              service: service,
-              preparation: widget.preparation,
-              blocking: true,
-              onContinue: () {
-                if (service.access?.hasAccess == true) {
-                  setState(() => _error = null);
-                }
-              });
-        }
-        return widget.child;
-      });
+      builder: (context, _) => !_loaded
+          ? const SetcraftLaunchScreen()
+          : _hasAccess || _free
+              ? FreeStepsGate(
+                  service: service,
+                  enableReminders: widget.enableReminders,
+                  child: widget.child)
+              : SubscriptionView(
+                  service: service,
+                  preparation: widget.preparation,
+                  onContinue: () {},
+                  onContinueFree: _continueFree));
 }

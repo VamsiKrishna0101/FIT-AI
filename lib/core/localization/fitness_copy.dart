@@ -8,10 +8,13 @@ import 'body_measurements_copy.dart';
 import 'package:flutter/widgets.dart';
 import 'fitness_copy_data.dart';
 import 'food_names.dart';
+import 'creator_code_copy.dart';
+import 'guide_copy.dart';
 import 'language_manager.dart';
 import 'membership_copy.dart';
 import 'training_experience_copy.dart';
 import 'plan_reveal_copy.dart';
+import 'pro_copy.dart';
 import 'workout_session_copy.dart';
 import 'weekly_rhythm_copy.dart';
 import 'readiness_copy.dart';
@@ -53,6 +56,9 @@ String fitnessText(BuildContext context, String text,
       workoutSessionTranslation(locale, text) ??
       planRevealTranslation(locale, text) ??
       trainingExperienceTranslation(locale, text) ??
+      proTranslation(locale, text) ??
+      guideTranslation(locale, text) ??
+      creatorCodeTranslation(locale, text) ??
       membershipTranslation(locale, text) ??
       fitnessCopyData[locale]?[text] ??
       (locale == 'en' ? text : _displayTerms[locale]?[text.toLowerCase()]) ??

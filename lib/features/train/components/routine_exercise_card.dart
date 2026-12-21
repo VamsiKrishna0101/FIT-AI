@@ -47,7 +47,7 @@ class RoutineExerciseCard extends StatelessWidget {
     final unit = item.setTargets?['weightUnit'];
     final metadata = [
       copy('Rest: {seconds} sec', values: {'seconds': item.restSeconds}),
-      if (item.isBodyweight) copy('Bodyweight'),
+      if (item.isBodyweight) copy(item.noLoadLabel),
       if (showLoad && unit == 'per_hand') copy('Per hand'),
       if (showLoad && unit == 'total_load') copy('Total load'),
     ];

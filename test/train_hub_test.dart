@@ -22,6 +22,7 @@ import 'package:setcraft/features/today/components/weekly_rhythm_calendar.dart';
 import 'package:setcraft/core/components/session_overview_card.dart';
 import 'package:setcraft/features/today/views/today_home_view.dart';
 import 'package:setcraft/features/planner/views/weekly_plan_view.dart';
+import 'package:setcraft/features/subscription/subscription_service.dart';
 import 'today_date_filter_test.dart' show DateAdapter;
 import 'training_session_test.dart' as training;
 import 'saved_routines_view_test.dart' show RoutineAdapter;
@@ -246,6 +247,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets('A free member adds exercises first and sees Pro on plans',
+      (tester) async {
+    phone(tester);
+    final service = SubscriptionService.shared;
+    service.access = SubscriptionAccess({'state': 'available'});
+    addTearDown(() => service.access = null);
+    adapter.noPlan = true;
+    adapter.workoutName = 'Workout';
+    await tester.pumpWidget(app(const TrainView()));
+    await tester.pumpAndSettle();
+    expect(find.text('Generate plan'), findsNothing);
+    expect(find.text('Add exercise'), findsWidgets);
+    final plan = find.byKey(const ValueKey('train-weekly-plan'));
+    await tester.ensureVisible(plan);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: plan, matching: find.text('Pro')),
+        findsOneWidget);
+    await tester.tap(plan);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WeeklyPlanView), findsNothing);
+    expect(find.text('Let Mochi plan your week'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
       'Train shows Generate plan when no plan is generated and redirects to planner',
@@ -517,6 +543,10 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('workout-name')), 'My push day');
     await tester.tap(find.text('Add exercise'));
+    await tester.pumpAndSettle();
+    // The library opens on muscle groups; search to list exercises.
+    await tester.enterText(
+        find.byKey(const ValueKey('exercise-search')), 'Push');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-exercise-pushup')));
     await tester.pumpAndSettle();

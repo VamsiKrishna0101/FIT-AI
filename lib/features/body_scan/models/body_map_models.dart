@@ -47,8 +47,14 @@ class BodyMapRegion {
   final Map<String, dynamic> strength;
   final List<Map<String, dynamic>> sessions, trend, loggedExercises;
   final String? trendExercise;
+
+  /// Direct sets logged in the week before, and the server's one-line note.
+  final int previousWeekSets;
+  final String? insight;
   BodyMapRegion.fromJson(Map<String, dynamic> json)
-      : strength = Map<String, dynamic>.from(json['strength'] as Map? ?? {}),
+      : previousWeekSets = (json['previousWeekSets'] as num?)?.toInt() ?? 0,
+        insight = json['insight'] as String?,
+        strength = Map<String, dynamic>.from(json['strength'] as Map? ?? {}),
         sessions = _maps(json['sessions']),
         trend = _maps(json['trend']),
         loggedExercises = _maps(json['loggedExercises']),

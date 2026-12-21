@@ -81,7 +81,10 @@ class ApiClient {
 
           if (error.response?.statusCode == 402 &&
               error.response?.data is Map &&
-              error.response?.data['code'] == 'SUBSCRIPTION_REQUIRED') {
+              error.response?.data['code'] == 'SUBSCRIPTION_REQUIRED' &&
+              // Only something the member did opens the Pro sheet, never a
+              // screen loading in the background.
+              error.requestOptions.method != 'GET') {
             subscriptionRequired.value++;
           }
           final request = error.requestOptions;

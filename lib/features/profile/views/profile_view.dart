@@ -20,6 +20,7 @@ import 'settings_components.dart';
 import 'settings_preferences_view.dart';
 import 'training_settings_view.dart';
 import '../../notifications/views/notification_settings_view.dart';
+import '../../subscription/creator_code_form.dart';
 import '../../subscription/subscription_service.dart';
 import '../../subscription/subscription_view.dart';
 import '../../../core/watch/views/apple_watch_settings_view.dart';
@@ -46,11 +47,25 @@ class _ProfileViewState extends State<ProfileView> {
   String? _error;
   bool _signingOut = false;
   bool _openingPremium = false;
+  late final _membership =
+      widget.subscriptionService ?? SubscriptionService.shared;
+  CreatorCode? get _creatorCode => _membership.creatorCode;
 
   @override
   void initState() {
     super.initState();
+    _membership.addListener(_membershipChanged);
     _load();
+  }
+
+  void _membershipChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _membership.removeListener(_membershipChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -78,7 +93,7 @@ class _ProfileViewState extends State<ProfileView> {
   Future<void> _openPremium() async {
     if (_openingPremium) return;
     setState(() => _openingPremium = true);
-    final service = widget.subscriptionService ?? SubscriptionService.shared;
+    final service = _membership;
     try {
       await service.initialize();
       if (!mounted) return;
@@ -282,9 +297,19 @@ class _ProfileViewState extends State<ProfileView> {
             dividerIndent: 16,
             children: [
               SettingsRow(
-                title: 'Setcraft Premium',
+                title: 'Setcraft Pro',
                 onTap: _openingPremium ? null : _openPremium,
               ),
+              if (_creatorCode case final code?
+                  when code.canChange || code.code != null)
+                SettingsRow(
+                  key: const ValueKey('profile-creator-code'),
+                  title: 'Creator code',
+                  value: code.code ?? 'Add',
+                  onTap: code.canChange
+                      ? () => _open(CreatorCodeView(service: _membership))
+                      : null,
+                ),
               SettingsRow(
                 title: 'Notifications',
                 onTap: () => _open(const NotificationSettingsView()),

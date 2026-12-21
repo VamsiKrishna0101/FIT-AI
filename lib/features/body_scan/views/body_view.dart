@@ -26,6 +26,7 @@ import 'body_history_view.dart';
 import '../models/body_measurement_baseline.dart';
 import 'widgets/body_measurement_dashboard.dart';
 import '../../tour/mochi_tour.dart';
+import '../../subscription/pro_access.dart';
 
 class BodyView extends StatefulWidget {
   final VoidCallback onTrain;
@@ -351,6 +352,7 @@ class _BodyViewState extends State<BodyView>
   }
 
   Future<void> _preparePlan() async {
+    if (!await ensurePro(context, ProFeature.plan) || !mounted) return;
     if (_data == null) await _load();
     if (!mounted || _data == null) return;
     if (!BodyMeasurementBaseline(_data!).isComplete) {
