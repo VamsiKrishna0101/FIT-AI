@@ -28,6 +28,8 @@ import '../../today/repositories/today_repository.dart';
 import '../../subscription/subscription_view.dart';
 import '../../subscription/subscription_service.dart';
 import '../../rating/services/rate_app_service.dart';
+import '../../mochi/mochi_badge.dart';
+import '../../mochi/mochi_repository.dart';
 import '../../tour/mochi_tour.dart';
 import '../../subscription/pro_access.dart';
 
@@ -47,6 +49,7 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
   bool _modeReady = false;
   bool _checkingDashboardOpen = false;
   StreamSubscription<Map<String, String>>? _notifications;
+  StreamSubscription<Object?>? _homeUpdates;
 
   /// Mochi's full tour points at the tab buttons and switches tabs.
   final _navTour = MochiTourController(null);
@@ -69,6 +72,9 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
     _notifications = NotificationService.shared.opened
         .listen((_) => unawaited(_handleDashboardOpen()));
     unawaited(NotificationService.shared.refresh());
+    // Whatever reloads Today can have earned XP too.
+    _homeUpdates = TodayRepository.shared.homeStream
+        .listen((_) => unawaited(MochiRepository.shared.refresh()));
   }
 
   @override
@@ -79,6 +85,7 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
       MochiTourHub.currentTab = null;
     }
     _notifications?.cancel();
+    _homeUpdates?.cancel();
     AppDataMode.shared.removeListener(_datasetChanged);
     SubscriptionService.shared.removeListener(_datasetChanged);
     WidgetsBinding.instance.removeObserver(this);
@@ -268,6 +275,7 @@ class _MainDashboardScaffoldState extends State<MainDashboardScaffold>
             wrapTab: (index, button) => MochiTourTarget(
                 id: MochiTourIds.nav(MochiTourTab.values[index]),
                 child: button),
+            trailing: const MochiBadge(),
           ),
         ),
       ),

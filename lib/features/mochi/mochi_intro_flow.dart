@@ -3,19 +3,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/components/liquid_chrome_button.dart';
+import '../../core/localization/fitness_copy.dart';
 import '../../core/localization/fitness_text.dart';
 import '../../core/theme/ds_motion.dart';
 import '../onboarding/components/coach_mascot.dart';
 import '../onboarding/components/onboarding_coach.dart';
+import 'mochi_drawing.dart';
 import 'mochi_flavour.dart';
+import 'mochi_ride_bar.dart';
+import 'mochi_visuals.dart';
 
 enum _Step { pick, name, hello }
 
 /// The first onboarding screens: pick a Mochi flavour, name it, then Mochi
 /// says hello at level 1 before the plan questions start.
 class MochiIntroFlow extends StatefulWidget {
-  /// Shown above the picker: the wordmark and language button.
+  /// Shown above the picker: the mark and language button.
   final Widget topBar;
   final VoidCallback? onLogIn;
 
@@ -38,6 +41,9 @@ class _MochiIntroFlowState extends State<MochiIntroFlow> {
   late MochiFlavour _flavour = MochiProfile.flavour.value;
   late final _pages = PageController(initialPage: _flavour.index);
   late final _nameField = TextEditingController(text: MochiProfile.name.value);
+
+  /// Keeps the keyboard open when the page switches to scrolling.
+  final _nameBox = GlobalKey();
   final _random = math.Random();
 
   @override
@@ -79,163 +85,185 @@ class _MochiIntroFlowState extends State<MochiIntroFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _flavour.accent;
     return PopScope(
       canPop: _step == _Step.pick,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Stack(children: [
-        // The screen glows in the flavour's colour.
-        Positioned.fill(
-            child: IgnorePointer(
-                child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 420),
-                    decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                            center: const Alignment(0, -.2),
-                            radius: .85,
-                            colors: [
-                          accent.withValues(
-                              alpha: _step == _Step.hello ? .3 : .2),
-                          accent.withValues(alpha: 0)
-                        ]))))),
-        AnimatedSwitcher(
-            duration: DSMotion.reduced(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 320),
-            switchInCurve: Curves.easeOutCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                    position: Tween(
-                            begin: const Offset(.06, 0), end: Offset.zero)
-                        .animate(animation),
-                    child: child)),
-            child: switch (_step) {
-              _Step.pick => _pick(),
-              _Step.name => _name(),
-              _Step.hello => _hello(),
-            }),
-      ]),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Stack(fit: StackFit.expand, children: [
+          AnimatedContainer(
+              duration: DSMotion.reduced(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 380),
+              color: _sky(_flavour)),
+          const CustomPaint(painter: _Hill()),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 488),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: _steps(),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 
+  Widget _steps() => AnimatedSwitcher(
+      duration: DSMotion.reduced(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 320),
+      switchInCurve: Curves.easeOutCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+              position: Tween(begin: const Offset(.06, 0), end: Offset.zero)
+                  .animate(animation),
+              child: child)),
+      child: switch (_step) {
+        _Step.pick => _pick(),
+        _Step.name => _name(),
+        _Step.hello => _hello(),
+      });
+
   // ── Step 1: pick a flavour ────────────────────────────────────────────────
-  Widget _pick() => LayoutBuilder(
+  Widget _pick() => _Page(
       key: const ValueKey('mochi-step-pick'),
-      builder: (context, box) {
-        // Small phones drop the subtitle and use smaller flavour buttons so
-        // Mochi keeps enough room.
-        final compact = box.maxHeight < 640;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      top: (compact, roomy) => [
             widget.topBar,
-            SizedBox(height: compact ? 2 : 10),
-            const _Kicker('MEET YOUR COACH'),
-            const _Title('Pick your Mochi'),
-            if (!compact) ...[
-              const SizedBox(height: 6),
-              const _Muted(
-                  'Your Mochi coaches you and levels up every time you train.'),
+            SizedBox(height: compact ? 0 : 14),
+            _Title('Pick your Mochi', size: compact ? 28 : 36),
+            // Mochi's words go first when large text needs the room.
+            if (roomy) ...[
+              SizedBox(height: compact ? 10 : 22),
+              _Bubble(flavour: _flavour, compact: compact),
             ],
-            Expanded(
-                child: LayoutBuilder(
-                    builder: (context, box) => PageView(
-                            key: const ValueKey('mochi-flavour-pages'),
-                            controller: _pages,
-                            onPageChanged: (i) =>
-                                _show(MochiFlavour.values[i]),
-                            children: [
-                              for (final f in MochiFlavour.values)
-                                Center(
-                                    child: CoachMascot(
-                                        size: math.min(box.maxHeight, 230),
-                                        flavour: f,
-                                        talking: f == _flavour)),
-                            ]))),
-            _FlavourCard(flavour: _flavour, compact: compact),
-            SizedBox(height: compact ? 10 : 14),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final f in MochiFlavour.values)
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: _FlavourThumb(
-                        flavour: f,
-                        size: compact ? 48 : 58,
-                        selected: f == _flavour,
-                        onTap: () => _tapFlavour(f))),
-            ]),
-            SizedBox(height: compact ? 12 : 18),
+          ],
+      stage: (size) => PageView(
+              key: const ValueKey('mochi-flavour-pages'),
+              controller: _pages,
+              clipBehavior: Clip.none,
+              onPageChanged: (i) => _show(MochiFlavour.values[i]),
+              children: [
+                for (final f in MochiFlavour.values)
+                  Center(
+                      child: CoachMascot(
+                          bright: true,
+                          size: size,
+                          flavour: f,
+                          mood: f == MochiFlavour.matcha
+                              ? CoachMood.listening
+                              : CoachMood.cheer)),
+              ]),
+      bottom: (compact) => [
+            _FlavourText(flavour: _flavour, compact: compact),
+            SizedBox(height: compact ? 10 : 22),
+            LayoutBuilder(builder: (context, box) {
+              final tile = math.min(76.0, (box.maxWidth - 36) / 4);
+              return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final f in MochiFlavour.values) ...[
+                      if (f.index > 0) const SizedBox(width: 12),
+                      _FlavourTile(
+                          size: tile,
+                          flavour: f,
+                          selected: f == _flavour,
+                          onTap: () => _tapFlavour(f)),
+                    ],
+                  ]);
+            }),
+            SizedBox(height: compact ? 12 : 22),
             _Button(
                 key: const ValueKey('mochi-pick-continue'),
-                title: 'Choose ${_flavour.label} Mochi',
+                title: fitnessText(context, 'Choose {name}',
+                    values: {'name': _flavour.label}),
                 onPressed: () => _go(_Step.name)),
             if (widget.onLogIn != null)
               TextButton(
                   key: const ValueKey('welcome-sign-in'),
                   onPressed: widget.busy ? null : widget.onLogIn,
                   style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFA0A0AA),
-                      minimumSize: const Size(48, 44)),
-                  child: const FitnessText('Log in',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          fontStyle: FontStyle.italic)))
+                      foregroundColor: mochiInk,
+                      minimumSize: const Size(48, 48)),
+                  child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 5,
+                      children: [
+                        FitnessText('Have an account?',
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: -.15,
+                                color: mochiInk.withValues(alpha: .75))),
+                        const FitnessText('Log in',
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -.15,
+                                color: mochiInk)),
+                      ]))
             else
               const SizedBox(height: 12),
           ]);
-      });
 
   // ── Step 2: name it ───────────────────────────────────────────────────────
-  Widget _name() => Column(
-          key: const ValueKey('mochi-step-name'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+  Widget _name() => _Page(
+      key: const ValueKey('mochi-step-name'),
+      maxSize: 270,
+      top: (compact, _) => [
             _BackRow(onBack: _back),
-            const SizedBox(height: 14),
-            const _Kicker('NAME YOUR COACH'),
-            const _Title('What should we call your Mochi?'),
-            Expanded(
-                child: LayoutBuilder(
-                    builder: (context, box) => Center(
-                        child: CoachMascot(
-                            size: math.min(box.maxHeight, 210),
-                            flavour: _flavour)))),
-            TextField(
-                key: const ValueKey('mochi-name-field'),
-                controller: _nameField,
-                maxLength: MochiProfile.maxNameLength,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _confirmName(),
-                cursorColor: _flavour.accent,
-                style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white),
-                decoration: InputDecoration(
-                    filled: true,
-                    fillColor: const Color(0xFF1A1A1A),
-                    counterStyle:
-                        const TextStyle(color: Color(0xFF777777), fontSize: 11),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: const BorderSide(color: Color(0xFF2A2A2A))),
-                    focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide:
-                            BorderSide(color: _flavour.accent, width: 1.5)))),
+            SizedBox(height: compact ? 4 : 14),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _Title('What should we call your Mochi?',
+                    size: compact ? 26 : 32)),
+          ],
+      stage: (size) => Center(
+          child: CoachMascot(bright: true, size: size, flavour: _flavour)),
+      bottom: (compact) => [
+            KeyedSubtree(
+                key: _nameBox,
+                child: TextField(
+                    key: const ValueKey('mochi-name-field'),
+                    controller: _nameField,
+                    maxLength: MochiProfile.maxNameLength,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _confirmName(),
+                    cursorColor: mochiInk,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.4,
+                        color: mochiInk),
+                    decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Colors.white,
+                        counterStyle: TextStyle(
+                            color: mochiInk.withValues(alpha: .7),
+                            fontSize: 11),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 16),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide.none),
+                        focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide:
+                                const BorderSide(color: mochiInk, width: 2))))),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final idea in _flavour.nameIdeas)
                 _Chip(label: idea, onTap: () => _setName(idea)),
               _Chip(
                   key: const ValueKey('mochi-name-random'),
-                  label: '🎲 Random',
+                  label: 'Random',
                   onTap: _randomName),
             ]),
             const SizedBox(height: 18),
@@ -247,8 +275,18 @@ class _MochiIntroFlowState extends State<MochiIntroFlow> {
           ]);
 
   static const _randomNames = [
-    'Mo', 'Biscuit', 'Dumpling', 'Squish', 'Bun', 'Pudding', 'Tofu', 'Gummy',
-    'Rocket', 'Pebble', 'Bao', 'Noodle'
+    'Mo',
+    'Biscuit',
+    'Dumpling',
+    'Squish',
+    'Bun',
+    'Pudding',
+    'Tofu',
+    'Gummy',
+    'Rocket',
+    'Pebble',
+    'Bao',
+    'Noodle'
   ];
 
   void _setName(String value) {
@@ -261,54 +299,44 @@ class _MochiIntroFlowState extends State<MochiIntroFlow> {
       _setName(_randomNames[_random.nextInt(_randomNames.length)]);
 
   // ── Step 3: hello at level 1 ──────────────────────────────────────────────
-  Widget _hello() => Column(
-          key: const ValueKey('mochi-step-hello'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _BackRow(onBack: widget.busy ? null : _back),
-            Expanded(
-                child: LayoutBuilder(builder: (context, box) {
-              final size = math.min(box.maxHeight * .8, 220.0);
-              return Stack(alignment: Alignment.center, children: [
-                _Burst(color: _flavour.accent, size: size * 1.9),
+  Widget _hello() => _Page(
+      key: const ValueKey('mochi-step-hello'),
+      top: (_, __) => [_BackRow(onBack: widget.busy ? null : _back)],
+      stage: (size) => Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                _Burst(size: size * 1.3),
                 CoachHero(
-                    child: CoachMascot(size: size, mood: CoachMood.cheer)),
-              ]);
-            })),
+                    child: CoachMascot(
+                        bright: true, size: size, mood: CoachMood.cheer)),
+              ]),
+      bottom: (compact) => [
             Text("Hi! I'm ${MochiProfile.name.value} 👋",
                 key: const ValueKey('mochi-hello-title'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white)),
+                    fontSize: 32,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -1,
+                    color: mochiInk)),
             const SizedBox(height: 6),
-            Text(
-                'Your ${_flavour.coachWord} coach. Train with me and watch me grow.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 15, height: 1.35, color: Color(0xFF969696))),
-            const SizedBox(height: 14),
-            Center(child: _LevelBadge(color: _flavour.accent)),
-            const SizedBox(height: 12),
-            Center(
-                child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: SizedBox(
-                        width: 210,
-                        height: 7,
-                        child: Stack(children: [
-                          Container(color: const Color(0xFF222222)),
-                          FractionallySizedBox(
-                              widthFactor: .06,
-                              child: Container(
-                                  decoration: const BoxDecoration(
-                                      gradient: LinearGradient(colors: [
-                                Color(0xFF9A9AA0),
-                                Color(0xFFFFFFFF)
-                              ])))),
-                        ])))),
-            const SizedBox(height: 24),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                    'Your ${_flavour.coachWord} coach. Train with me and watch me grow.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 16,
+                        height: 1.4,
+                        letterSpacing: -.15,
+                        color: mochiInk.withValues(alpha: .8)))),
+            SizedBox(height: compact ? 0 : 8),
+            MochiRideBar(progress: .02, flavour: _flavour),
+            const SizedBox(height: 10),
+            const _LevelRow(),
+            SizedBox(height: compact ? 14 : 24),
             _Button(
                 key: const ValueKey('welcome-get-started'),
                 title: "Let's build my plan",
@@ -320,39 +348,139 @@ class _MochiIntroFlowState extends State<MochiIntroFlow> {
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
-class _Kicker extends StatelessWidget {
-  final String text;
-  const _Kicker(this.text);
+/// The soft colour behind each flavour; Mochi's own colour stands out on it.
+Color _sky(MochiFlavour flavour) => switch (flavour) {
+      MochiFlavour.peach => const Color(0xFFCFE0FF),
+      MochiFlavour.matcha => const Color(0xFFF3E3CF),
+      MochiFlavour.ube => const Color(0xFFE3DAFF),
+      MochiFlavour.mango => const Color(0xFFFFE3AE),
+    };
+
+/// A pale hill along the bottom of the screen.
+class _Hill extends CustomPainter {
+  const _Hill();
   @override
-  Widget build(BuildContext context) => FitnessText(text,
-      style: const TextStyle(
-          fontSize: 11,
-          letterSpacing: 1.4,
-          color: Color(0xFF969696),
-          fontWeight: FontWeight.w600));
+  void paint(Canvas canvas, Size size) => canvas.drawOval(
+      Rect.fromCenter(
+          center: Offset(size.width / 2, size.height * 1.02),
+          width: size.width * 2.1,
+          height: size.height * .72),
+      Paint()..color = Colors.white.withValues(alpha: .3));
+  @override
+  bool shouldRepaint(_Hill old) => false;
+}
+
+/// Words above, words below, and the largest Mochi that fits between them.
+/// Scrolls instead when large text or the keyboard leaves no room for Mochi.
+class _Page extends StatelessWidget {
+  final double maxSize;
+  final List<Widget> Function(bool compact, bool roomy) top;
+  final Widget Function(double size) stage;
+  final List<Widget> Function(bool compact) bottom;
+  const _Page(
+      {super.key,
+      required this.top,
+      required this.stage,
+      required this.bottom,
+      this.maxSize = 350});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final room =
+            box.maxHeight / MediaQuery.textScalerOf(context).scale(16) * 16;
+        final compact = room < 640;
+        Widget column(Widget middle, {bool fill = false}) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+                children: [
+                  ...top(compact, room > 505),
+                  middle,
+                  ...bottom(compact),
+                ]);
+        if (room < 440) {
+          return SingleChildScrollView(
+              child: column(SizedBox(height: 150, child: stage(150))));
+        }
+        return column(
+            fill: true,
+            Expanded(
+                child: LayoutBuilder(
+                    builder: (context, box) => stage(math.min(
+                        maxSize, math.min(box.maxHeight, box.maxWidth))))));
+      });
+}
+
+/// What the picked Mochi says.
+class _Bubble extends StatelessWidget {
+  final MochiFlavour flavour;
+  final bool compact;
+  const _Bubble({required this.flavour, required this.compact});
+  @override
+  Widget build(BuildContext context) => Center(
+      child: AnimatedSwitcher(
+          duration: DSMotion.reduced(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          child: Container(
+              key: ValueKey(flavour),
+              padding: EdgeInsets.fromLTRB(
+                  20, compact ? 9 : 13, 20, (compact ? 9 : 13) + _tail),
+              decoration: const ShapeDecoration(
+                  color: Colors.white, shape: _BubbleShape()),
+              child: FitnessText(flavour.line,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: compact ? 15 : 17,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.3,
+                      color: mochiInk)))));
+  static const _tail = 9.0;
+}
+
+class _BubbleShape extends ShapeBorder {
+  const _BubbleShape();
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final box = Rect.fromLTRB(
+        rect.left, rect.top, rect.right, rect.bottom - _Bubble._tail);
+    final x = box.center.dx, y = box.bottom;
+    return Path.combine(
+        PathOperation.union,
+        Path()
+          ..addRRect(RRect.fromRectAndRadius(box, const Radius.circular(24))),
+        Path()
+          ..moveTo(x - 13, y - 4)
+          ..lineTo(x - 3, y + 7)
+          ..quadraticBezierTo(x, y + 10, x + 3, y + 7)
+          ..lineTo(x + 13, y - 4)
+          ..close());
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  @override
+  ShapeBorder scale(double t) => this;
 }
 
 class _Title extends StatelessWidget {
   final String text;
-  const _Title(this.text);
-  @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: FitnessText(text,
-          style: const TextStyle(
-              fontSize: 28,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
-              color: Colors.white)));
-}
-
-class _Muted extends StatelessWidget {
-  final String text;
-  const _Muted(this.text);
+  final double size;
+  const _Title(this.text, {required this.size});
   @override
   Widget build(BuildContext context) => FitnessText(text,
-      style:
-          const TextStyle(fontSize: 15, height: 1.35, color: Color(0xFF969696)));
+      textAlign: TextAlign.center,
+      style: TextStyle(
+          fontSize: size,
+          height: 1.1,
+          fontWeight: FontWeight.w700,
+          letterSpacing: size * -.035,
+          color: mochiInk));
 }
 
 class _Button extends StatelessWidget {
@@ -362,17 +490,19 @@ class _Button extends StatelessWidget {
   const _Button(
       {super.key, required this.title, this.onPressed, this.loading = false});
   @override
-  Widget build(BuildContext context) => LiquidChromeButton(
-      title: title,
-      loadingTitle: 'Continuing…',
-      solid: true,
-      pill: true,
-      showArrow: false,
-      height: 54,
-      isLoading: loading,
-      textStyle: const TextStyle(
-          fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .1),
-      onPressed: onPressed);
+  Widget build(BuildContext context) => FilledButton(
+      onPressed: loading ? null : onPressed,
+      style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          backgroundColor: mochiInk,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: mochiInk.withValues(alpha: .7),
+          disabledForegroundColor: Colors.white,
+          shape: const StadiumBorder()),
+      child: FitnessText(loading ? 'Continuing…' : title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+              fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -.3)));
 }
 
 class _BackRow extends StatelessWidget {
@@ -395,95 +525,82 @@ class _BackRow extends StatelessWidget {
                       height: 40,
                       decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFF1A1A1A),
-                          border: Border.all(color: const Color(0xFF2A2A2A))),
+                          color: Colors.white.withValues(alpha: .6)),
                       child: const Icon(Icons.chevron_left_rounded,
-                          color: Color(0xFFBBBBBB)))))));
+                          color: mochiInk))))));
 }
 
-class _FlavourCard extends StatelessWidget {
+/// The picked Mochi's name and what it is like.
+class _FlavourText extends StatelessWidget {
   final MochiFlavour flavour;
   final bool compact;
-  const _FlavourCard({required this.flavour, this.compact = false});
+  const _FlavourText({required this.flavour, this.compact = false});
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
       duration: DSMotion.reduced(context)
           ? Duration.zero
           : const Duration(milliseconds: 220),
-      child: Column(
-          key: ValueKey('mochi-card-${flavour.name}'),
-          children: [
-            Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                decoration: BoxDecoration(
-                    color: flavour.accent,
-                    borderRadius: BorderRadius.circular(99)),
-                child: Text(flavour.label.toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 1.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black))),
-            const SizedBox(height: 6),
-            Text(flavour.title,
-                style: TextStyle(
-                    fontSize: compact ? 20 : 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white)),
-            SizedBox(height: compact ? 6 : 10),
-            Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                    color: const Color(0xFF1C1C1E),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF2A2A2A))),
-                child: Text('“${flavour.line}”',
-                    textAlign: TextAlign.center,
-                    style: CoachType.line(size: 14, color: Colors.white))),
-          ]));
+      child: Column(key: ValueKey('mochi-card-${flavour.name}'), children: [
+        Text(flavour.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: compact ? 22 : 28,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                color: mochiInk)),
+        SizedBox(height: compact ? 2 : 4),
+        FitnessText(flavour.personality,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: compact ? 15 : 16,
+                height: 1.35,
+                letterSpacing: -.15,
+                color: mochiInk.withValues(alpha: .8))),
+      ]));
 }
 
-class _FlavourThumb extends StatelessWidget {
+/// A small Mochi in its colour; the picked one sits on white with a dark ring.
+class _FlavourTile extends StatelessWidget {
+  final double size;
   final MochiFlavour flavour;
   final bool selected;
-  final double size;
   final VoidCallback onTap;
-  const _FlavourThumb(
-      {required this.flavour,
+  const _FlavourTile(
+      {required this.size,
+      required this.flavour,
       required this.selected,
-      required this.onTap,
-      this.size = 58});
+      required this.onTap});
   @override
   Widget build(BuildContext context) => Semantics(
       button: true,
       selected: selected,
-      label: '${flavour.label} Mochi',
+      label: flavour.label,
       child: GestureDetector(
           key: ValueKey('mochi-flavour-${flavour.name}'),
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: DSMotion.reduced(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               width: size,
               height: size,
-              decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFF1D1D1D)
-                      : const Color(0xFF161616),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: selected ? flavour.accent : const Color(0xFF262626),
-                      width: 1.5),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                              color: flavour.accent.withValues(alpha: .28),
-                              spreadRadius: 3)
-                        ]
-                      : null),
               alignment: Alignment.center,
-              child: CoachMascot(size: size * .8, flavour: flavour))));
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(size * .34),
+                  color: Colors.white.withValues(alpha: selected ? 1 : .42),
+                  border: Border.all(
+                      width: 3,
+                      color: mochiInk.withValues(alpha: selected ? 1 : 0))),
+              child: OverflowBox(
+                  maxWidth: size,
+                  maxHeight: size * 1.2,
+                  child: MochiStill(
+                      outfit: MochiDrawing.bare,
+                      flavour: flavour,
+                      width: size * .86)))));
 }
 
 class _Chip extends StatelessWidget {
@@ -492,52 +609,42 @@ class _Chip extends StatelessWidget {
   const _Chip({super.key, required this.label, required this.onTap});
   @override
   Widget build(BuildContext context) => Material(
-      color: const Color(0xFF1A1A1A),
-      shape: const StadiumBorder(side: BorderSide(color: Color(0xFF2A2A2A))),
+      color: Colors.white.withValues(alpha: .6),
+      shape: const StadiumBorder(),
       child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               child: Text(label,
                   style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFFDDDDDD))))));
+                      letterSpacing: -.2,
+                      color: mochiInk)))));
 }
 
-class _LevelBadge extends StatelessWidget {
-  final Color color;
-  const _LevelBadge({required this.color});
+class _LevelRow extends StatelessWidget {
+  const _LevelRow();
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-      decoration: BoxDecoration(
-          color: const Color(0xFF161616),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0xFF2A2A2A))),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-                color: color, borderRadius: BorderRadius.circular(99)),
-            child: const Text('LV 1',
-                style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.black))),
-        const SizedBox(width: 8),
-        const FitnessText('E RANK · 0 / 50 XP',
-            style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
-      ]));
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+      style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.2,
+          color: mochiInk),
+      child: const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(child: Text('Level 1')),
+            Flexible(child: Text('0 of 50 XP', textAlign: TextAlign.end)),
+          ]));
 }
 
 /// Light rays and sparkles that pop out behind Mochi on the hello screen.
 class _Burst extends StatefulWidget {
-  final Color color;
   final double size;
-  const _Burst({required this.color, required this.size});
+  const _Burst({required this.size});
   @override
   State<_Burst> createState() => _BurstState();
 }
@@ -545,8 +652,8 @@ class _Burst extends StatefulWidget {
 class _BurstState extends State<_Burst> with TickerProviderStateMixin {
   late final _pop = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 900));
-  late final _spin = AnimationController(
-      vsync: this, duration: const Duration(seconds: 24));
+  late final _spin =
+      AnimationController(vsync: this, duration: const Duration(seconds: 24));
   var _started = false;
 
   @override
@@ -573,15 +680,12 @@ class _BurstState extends State<_Burst> with TickerProviderStateMixin {
   Widget build(BuildContext context) => IgnorePointer(
       child: SizedBox.square(
           dimension: widget.size,
-          child: CustomPaint(
-              painter: _BurstPainter(
-                  pop: _pop, spin: _spin, color: widget.color))));
+          child: CustomPaint(painter: _BurstPainter(pop: _pop, spin: _spin))));
 }
 
 class _BurstPainter extends CustomPainter {
   final Animation<double> pop, spin;
-  final Color color;
-  _BurstPainter({required this.pop, required this.spin, required this.color})
+  _BurstPainter({required this.pop, required this.spin})
       : super(repaint: Listenable.merge([pop, spin]));
 
   @override
@@ -590,7 +694,7 @@ class _BurstPainter extends CustomPainter {
     final s = size.width;
     final p = Curves.easeOutBack.transform(pop.value.clamp(0.0, 1.0));
     final rays = Paint()
-      ..color = color.withValues(alpha: .2 * pop.value)
+      ..color = Colors.white.withValues(alpha: .6 * pop.value)
       ..strokeWidth = s * .008
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 16; i++) {
@@ -599,11 +703,9 @@ class _BurstPainter extends CustomPainter {
           c + Offset(math.cos(a), math.sin(a)) * s * .48 * p, rays);
     }
     const colors = [
-      Color(0xFFE9EAEE),
       Colors.white,
-      Color(0xFFFF8FA3),
-      Color(0xFFC9CCD3),
-      Color(0xFFA28BFA)
+      Color(0xFFFFE08A),
+      Color(0xFFFF9FB6),
     ];
     const spots = [
       Offset(-.36, -.2),
@@ -626,10 +728,11 @@ class _BurstPainter extends CustomPainter {
         final pt = centre + Offset(math.cos(a), math.sin(a)) * len;
         k == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
       }
-      canvas.drawPath(star..close(), Paint()..color = colors[i % colors.length]);
+      canvas.drawPath(
+          star..close(), Paint()..color = colors[i % colors.length]);
     }
   }
 
   @override
-  bool shouldRepaint(_BurstPainter old) => old.color != color;
+  bool shouldRepaint(_BurstPainter old) => false;
 }

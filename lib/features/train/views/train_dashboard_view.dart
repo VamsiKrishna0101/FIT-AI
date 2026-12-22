@@ -423,17 +423,26 @@ class _TrainViewState extends State<TrainView>
   bool _guidesFirst(TrainingDay day) =>
       proLocked() && day.guide == null && day.items.isEmpty;
 
-  Widget _guideCard(TrainingDay day) => GuideCard(
-      key: const ValueKey('train-guides'),
-      active: day.guide,
-      onTap: _busy || _opening ? null : _guides);
+  Widget _guideCard(TrainingDay day) {
+    final idle = !_busy && !_opening;
+    return day.guide == null
+        ? GuideShelf(
+            key: const ValueKey('train-guides'),
+            onSeeAll: idle ? () => _guides(const GuidesView()) : null,
+            onOpen:
+                idle ? (guide) => _guides(GuideDetailView(guide: guide)) : null)
+        : GuideCard(
+            key: const ValueKey('train-guides'),
+            active: day.guide,
+            onTap: idle ? () => _guides(GuidesView(active: day.guide)) : null);
+  }
 
-  Future<void> _guides() async {
+  Future<void> _guides(Widget page) async {
     if (_busy || _opening) return;
     setState(() => _opening = true);
     try {
-      final changed = await Navigator.of(context).push<bool>(
-          AppPageRoute<bool>(page: GuidesView(active: _day?.guide)));
+      final changed = await Navigator.of(context)
+          .push<bool>(AppPageRoute<bool>(page: page));
       if (mounted && changed == true) await _load(refresh: true);
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -555,7 +564,7 @@ class _TrainViewState extends State<TrainView>
                       _editorSummary(day),
                     // An empty day is when a free member needs a guide most.
                     if (!widget.editOnly && _guidesFirst(day)) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                       _guideCard(day),
                     ],
                     const SizedBox(height: 22),

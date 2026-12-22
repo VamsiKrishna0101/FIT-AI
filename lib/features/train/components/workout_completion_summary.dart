@@ -554,8 +554,9 @@ class _MochiProgress extends StatelessWidget {
         valueListenable: MochiRepository.shared.state,
         builder: (context, s, _) {
           if (s == null) return const SizedBox.shrink();
-          final need = s.xp + s.xpToNext;
-          final p = need <= 0 ? 1.0 : (s.xp / need).clamp(0.0, 1.0);
+          // xpToNext is the whole level, not what is left of it.
+          final p =
+              s.xpToNext <= 0 ? 1.0 : (s.xp / s.xpToNext).clamp(0.0, 1.0);
           return TrainingSurface(
             key: const ValueKey('workout-summary-mochi'),
             padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
@@ -612,7 +613,10 @@ class _MochiProgress extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                           fitnessText(context, '{xp} XP to level {level}',
-                              values: {'xp': s.xpToNext, 'level': s.level + 1}),
+                              values: {
+                                'xp': s.xpToNext - s.xp,
+                                'level': s.level + 1
+                              }),
                           style: const TextStyle(
                               color: DSColors.muted,
                               fontSize: 11,

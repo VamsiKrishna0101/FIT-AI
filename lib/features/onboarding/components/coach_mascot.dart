@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/ds_motion.dart';
+import '../../mochi/mochi_drawing.dart';
 import '../../mochi/mochi_flavour.dart';
 import 'onboarding_coach.dart';
 
@@ -22,8 +23,8 @@ abstract final class CoachType {
           color: color);
 }
 
-/// Mochi: a squishy gumdrop coach with a glowing Pearl Aura edge, drawn in
-/// the flavour the user picked (or [flavour] when given).
+/// Mochi: one round, squishy coach in the flavour the user picked (or
+/// [flavour] when given), wearing [outfit] when it has one on.
 /// It breathes, blinks and glances around, hops when the user chooses
 /// something, thinks while a plan is built and cheers when it is ready.
 class CoachMascot extends StatefulWidget {
@@ -35,11 +36,26 @@ class CoachMascot extends StatefulWidget {
 
   /// Draws this flavour instead of the user's own Mochi (the picker uses it).
   final MochiFlavour? flavour;
+
+  /// Mochi stands on a light colour instead of the app's black: a softer
+  /// shadow and no glow.
+  final bool bright;
+
+  /// The outfit Mochi wears, by its shop id. Plain Mochi by default.
+  final String outfit;
+
+  /// Where Mochi's feet touch the floor, as a fraction of [size].
+  static const groundLine = .926;
+
+  /// Drawing units to widget size: Mochi is about 72% as wide as its box.
+  static const unit = .34 * 2.12 / 228;
   const CoachMascot(
       {super.key,
       this.size = 64,
       this.mood = CoachMood.listening,
       this.talking = false,
+      this.bright = false,
+      this.outfit = MochiDrawing.bare,
       this.flavour});
 
   @override
@@ -132,6 +148,8 @@ class _CoachMascotState extends State<CoachMascot>
                           hop: _hop,
                           mood: widget.mood,
                           talking: widget.talking,
+                          bright: widget.bright,
+                          outfit: widget.outfit,
                           flavour: widget.flavour ?? own))))));
 }
 
@@ -190,17 +208,20 @@ class _CoachGlide extends StatelessWidget {
 class _RepPainter extends CustomPainter {
   final Animation<double> idle, hop;
   final CoachMood mood;
-  final bool talking;
+  final bool talking, bright;
+  final String outfit;
   final MochiFlavour flavour;
   _RepPainter(
       {required this.idle,
       required this.hop,
       required this.mood,
       required this.talking,
+      required this.bright,
+      required this.outfit,
       required this.flavour})
       : super(repaint: Listenable.merge([idle, hop]));
 
-  Color get _ink => flavour.ink;
+  late final _mochi = MochiDrawing.of(outfit, flavour);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -216,10 +237,26 @@ class _RepPainter extends CustomPainter {
     // wobble, squash or rippling edge.
     final jump = h < 1 ? math.sin(h * math.pi) : 0.0;
     final bounce = cheering ? math.sin(t * math.pi * 8).abs() * .07 : 0.0;
-    final lift = (wave * .02 + jump * .17 + bounce) * s;
+    final breath = wave * .02;
+    final lift = (breath + jump * .17 + bounce) * s;
 
-    // The Pearl Aura glow behind Mochi, in the flavour's colour.
-    canvas.drawCircle(
+    _haloAndShadow(canvas, s, r, lift);
+    _figure(canvas, s, r, t, lift, wave, happy, cheering);
+
+    if (mood == CoachMood.thinking) _thinkingDots(canvas, s, t);
+    if (mood == CoachMood.sleepy ||
+        (!happy &&
+            mood == CoachMood.listening &&
+            _mochi.restingFace == MochiFace.sleepy)) {
+      _sleepZs(canvas, s, t);
+    }
+    if (cheering || jump > 0) _sparkles(canvas, s, cheering ? t : h);
+  }
+
+  void _haloAndShadow(Canvas canvas, double s, double r, double lift) {
+    // A faint glow behind Mochi, so it lifts off the black background.
+    if (!bright) {
+      canvas.drawCircle(
         Offset(s * .5, s * .58),
         r * 1.3,
         Paint()
@@ -233,6 +270,7 @@ class _RepPainter extends CustomPainter {
             1
           ]).createShader(
               Rect.fromCircle(center: Offset(s * .5, s * .58), radius: r * 1.3)));
+    }
 
     final shadowScale = 1 - (lift / s).clamp(-.1, .3);
     canvas.drawOval(
@@ -241,9 +279,12 @@ class _RepPainter extends CustomPainter {
             width: s * .52 * shadowScale,
             height: s * .07 * shadowScale),
         Paint()
-          ..color = Colors.black.withValues(alpha: .55)
+          ..color = Colors.black.withValues(alpha: bright ? .26 : .55)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .02));
+  }
 
+  void _figure(Canvas canvas, double s, double r, double t, double lift,
+      double wave, bool happy, bool cheering) {
     canvas.save();
     canvas.translate(s * .5, s * .6 - lift);
     canvas.rotate(wave * .03 +
@@ -252,349 +293,48 @@ class _RepPainter extends CustomPainter {
             : mood == CoachMood.sleepy
                 ? -.1
                 : 0));
-    _feetAndArms(canvas, r, t, cheering);
-    _body(canvas, r, t);
-    _face(canvas, r, t, happy);
+    canvas.scale(s * CoachMascot.unit);
+    // Feet on the ground line, whatever Mochi wears.
+    canvas.translate(
+        -MochiDrawing.size.width / 2,
+        (CoachMascot.groundLine - .6) / CoachMascot.unit - MochiDrawing.ground);
+    _mochi.paint(canvas, _pose(t, happy, cheering));
     canvas.restore();
-
-    if (mood == CoachMood.thinking) _thinkingDots(canvas, s, t);
-    if (mood == CoachMood.sleepy) _sleepZs(canvas, s, t);
-    if (cheering || jump > 0) _sparkles(canvas, s, cheering ? t : h);
   }
 
-  Path _blob(double r, double t) {
-    final path = Path();
-    const n = 72;
-    for (var i = 0; i <= n; i++) {
-      final a = i / n * math.pi * 2;
-      var x = math.cos(a) * r * 1.04;
-      var y = math.sin(a) * r * .94;
-      // Slightly fuller, flatter bottom like a gumdrop.
-      if (y > 0) {
-        x *= 1 + .08 * (y / r);
-        y *= .9;
-      }
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
-    }
-    return path..close();
-  }
-
-  void _body(Canvas canvas, double r, double t) {
-    final c = flavour.body;
-    final blob = _blob(r, t);
-    final bounds = Rect.fromCircle(center: Offset.zero, radius: r * 1.1);
-    canvas.drawPath(
-        blob,
-        Paint()
-          ..shader = RadialGradient(
-                  center: const Alignment(-.32, -.52),
-                  radius: 1.08,
-                  colors: c,
-                  stops: const [0, .45, .85, 1])
-              .createShader(bounds));
-    // Soft shade where Mochi sits, so the body feels round and heavy.
-    canvas.save();
-    canvas.clipPath(blob);
-    canvas.drawRect(
-        Rect.fromLTRB(-r * 1.3, 0, r * 1.3, r * 1.1),
-        Paint()
-          ..shader = RadialGradient(
-                  center: const Alignment(0, 1),
-                  radius: .9,
-                  colors: [c[3].withValues(alpha: .55), c[3].withValues(alpha: 0)])
-              .createShader(Rect.fromLTRB(-r * 1.3, 0, r * 1.3, r * 1.1)));
-    canvas.restore();
-    // The Pearl Aura edge.
-    canvas.drawPath(
-        blob,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = r * .05
-          ..shader = LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: flavour.rim)
-              .createShader(bounds));
-    // Soft sheen plus a crisp glint.
-    canvas.save();
-    canvas.translate(-r * .44, -r * .5);
-    canvas.rotate(-.42);
-    canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: r * .6, height: r * .28),
-        Paint()
-          ..color = Colors.white.withValues(alpha: .5)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .07));
-    canvas.drawOval(
-        Rect.fromCenter(
-            center: Offset(-r * .06, r * .04), width: r * .21, height: r * .09),
-        Paint()..color = Colors.white.withValues(alpha: .85));
-    canvas.restore();
-    _topPiece(canvas, r);
-  }
-
-  /// Peach curl, Matcha sprout, Ube star or Mango flame.
-  void _topPiece(Canvas canvas, double r) {
-    final c = flavour.body;
-    final light = Paint()
-      ..shader = LinearGradient(colors: [c[0], c[1]])
-          .createShader(Rect.fromLTRB(-r * .3, -r * 1.4, r * .4, -r * .8));
-    final stem = Paint()
-      ..color = flavour.feet[1]
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = r * .07;
-    switch (flavour) {
-      case MochiFlavour.peach:
-        canvas.drawPath(
-            Path()
-              ..moveTo(-r * .02, -r * .86)
-              ..quadraticBezierTo(r * .02, -r * 1.16, r * .24, -r * 1.1)
-              ..quadraticBezierTo(r * .08, -r * 1.04, r * .11, -r * .86)
-              ..close(),
-            light);
-      case MochiFlavour.matcha:
-        canvas.drawPath(
-            Path()
-              ..moveTo(0, -r * .86)
-              ..quadraticBezierTo(-r * .02, -r * 1.0, 0, -r * 1.1),
-            stem);
-        canvas.drawPath(
-            Path()
-              ..moveTo(0, -r * 1.06)
-              ..quadraticBezierTo(-r * .18, -r * 1.3, -r * .34, -r * 1.18)
-              ..quadraticBezierTo(-r * .2, -r * 1.0, 0, -r * 1.06)
-              ..close(),
-            light);
-        canvas.drawPath(
-            Path()
-              ..moveTo(0, -r * 1.08)
-              ..quadraticBezierTo(r * .2, -r * 1.36, r * .4, -r * 1.24)
-              ..quadraticBezierTo(r * .24, -r * 1.02, 0, -r * 1.08)
-              ..close(),
-            light);
-      case MochiFlavour.ube:
-        canvas.drawPath(
-            Path()
-              ..moveTo(0, -r * .86)
-              ..quadraticBezierTo(-r * .04, -r * 1.0, r * .04, -r * 1.12),
-            stem);
-        final star = Path();
-        const centre = Offset(0.06, -1.3);
-        for (var k = 0; k < 10; k++) {
-          final a = -math.pi / 2 + k * math.pi / 5;
-          final len = k.isEven ? r * .2 : r * .085;
-          final p = Offset(centre.dx * r, centre.dy * r) +
-              Offset(math.cos(a) * len, math.sin(a) * len);
-          k == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
-        }
-        star.close();
-        canvas.drawPath(star, Paint()..color = const Color(0xFFFFE27A));
-        canvas.drawPath(
-            star,
-            Paint()
-              ..color = const Color(0xFFF4B73A)
-              ..style = PaintingStyle.stroke
-              ..strokeJoin = StrokeJoin.round
-              ..strokeWidth = r * .025);
-      case MochiFlavour.mango:
-        final flame = Path()
-          ..moveTo(-r * .14, -r * .84)
-          ..quadraticBezierTo(-r * .26, -r * 1.06, -r * .1, -r * 1.22)
-          ..quadraticBezierTo(-r * .1, -r * 1.08, 0, -r * 1.04)
-          ..quadraticBezierTo(-r * .04, -r * 1.24, r * .12, -r * 1.38)
-          ..quadraticBezierTo(r * .1, -r * 1.16, r * .24, -r * 1.1)
-          ..quadraticBezierTo(r * .3, -r * 1.22, r * .28, -r * 1.28)
-          ..quadraticBezierTo(r * .46, -r * 1.04, r * .2, -r * .84)
-          ..close();
-        canvas.drawPath(
-            flame,
-            Paint()
-              ..shader = const LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                    Color(0xFFFF6A3D),
-                    Color(0xFFFFB84D),
-                    Color(0xFFFFE08A)
-                  ],
-                      stops: [
-                    0,
-                    .6,
-                    1
-                  ])
-                  .createShader(Rect.fromLTRB(-r * .3, -r * 1.4, r * .5, -r * .84)));
-        canvas.drawPath(
-            Path()
-              ..moveTo(0, -r * .88)
-              ..quadraticBezierTo(-r * .07, -r * 1.0, r * .02, -r * 1.12)
-              ..quadraticBezierTo(r * .04, -r * 1.0, r * .14, -r * .98)
-              ..quadraticBezierTo(r * .16, -r * .92, r * .09, -r * .86)
-              ..close(),
-            Paint()..color = const Color(0xFFFFF2C8).withValues(alpha: .9));
-    }
-  }
-
-  void _feetAndArms(Canvas canvas, double r, double t, bool cheering) {
-    final f = flavour.feet;
-    final feet = Paint()
-      ..shader = LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: f)
-          .createShader(Rect.fromLTRB(-r, r * .76, r, r * .96));
-    for (final x in [-r * .4, r * .4]) {
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: Offset(x, r * .86), width: r * .38, height: r * .2),
-          feet);
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: Offset(x - r * .05, r * .8), width: r * .15, height: r * .05),
-          Paint()..color = Colors.white.withValues(alpha: .25));
-    }
-    final arm = Paint()..color = Color.lerp(f[0], f[1], .25)!;
-    for (final side in [-1.0, 1.0]) {
-      final double angle;
-      if (cheering) {
-        angle = -1.25 + math.sin(t * math.pi * 8) * .2;
-      } else if (talking && side > 0) {
-        angle = -1.0 + math.sin(t * math.pi * 12) * .35; // A little wave.
-      } else {
-        angle = .35 + math.sin(t * math.pi * 2 + side) * .08;
-      }
-      canvas.save();
-      canvas.translate(side * r * .92, r * .18);
-      canvas.rotate(side * -angle);
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: Offset(side * r * .12, 0),
-              width: r * .3,
-              height: r * .18),
-          arm);
-      canvas.restore();
-    }
-  }
-
-  void _face(Canvas canvas, double r, double t, bool happy) {
+  MochiPose _pose(double t, bool happy, bool cheering) {
     final thinking = mood == CoachMood.thinking;
     final sleepy = mood == CoachMood.sleepy && !happy;
-    final gaze = Offset(
-        thinking
-            ? r * .07
-            : sleepy
-                ? 0
-                : math.sin(t * math.pi * 4) * r * .04,
-        thinking ? -r * .07 : 0);
     // Two blinks per idle cycle, the second a quick double blink.
     double open = 1;
     for (final at in const [.31, .78, .84]) {
       final d = (t - at).abs();
       if (d < .025) open = math.min(open, d / .025);
     }
-    final ink = Paint()..color = _ink;
-    Paint line(double width) => Paint()
-      ..color = _ink
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = r * width;
-
-    final blush = Paint()
-      ..color = flavour.blush.withValues(alpha: happy ? .85 : .65)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .03);
-    for (final x in [-r * .58, r * .58]) {
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: Offset(x, r * .2), width: r * .3, height: r * .17),
-          blush);
-    }
-
-    // Matcha rests with calm, closed eyes; Ube has big round eyes; Mango
-    // frowns with determined brows; Peach is the classic Mochi face.
-    final calm = flavour == MochiFlavour.matcha && !thinking;
-    final fierce = flavour == MochiFlavour.mango && !sleepy;
-    final eyeW = flavour == MochiFlavour.ube
-        ? .34
-        : fierce
-            ? .24
-            : .3;
-    final eyeH = flavour == MochiFlavour.ube
-        ? .44
-        : fierce
-            ? .3
-            : .4;
-
-    for (final side in [-1.0, 1.0]) {
-      final c = Offset(side * r * .3, -r * .12) + gaze;
-      if (happy) {
-        // Smiling, upward-curved eyes.
-        canvas.drawPath(
-            Path()
-              ..moveTo(c.dx - r * .13, c.dy + r * .05)
-              ..quadraticBezierTo(
-                  c.dx, c.dy - r * .16, c.dx + r * .13, c.dy + r * .05),
-            line(.075));
-      } else if (sleepy || calm || open < .25) {
-        canvas.drawPath(
-            Path()
-              ..moveTo(c.dx - r * .12, c.dy)
-              ..quadraticBezierTo(c.dx, c.dy + r * .1, c.dx + r * .12, c.dy),
-            line(.075));
-      } else {
-        canvas.drawOval(
-            Rect.fromCenter(
-                center: c, width: r * eyeW, height: r * eyeH * open),
-            ink);
-        // Big and small sparkle highlights.
-        canvas.drawCircle(
-            c + Offset(-r * eyeW * .18, -r * eyeH * .21 * open),
-            r * eyeW * .27,
-            Paint()..color = Colors.white);
-        canvas.drawCircle(c + Offset(r * eyeW * .2, r * eyeH * .2 * open),
-            r * eyeW * .12, Paint()..color = Colors.white.withValues(alpha: .85));
-      }
-      if (fierce) {
-        // Outer end high, inner end low: a determined frown.
-        canvas.drawLine(Offset(c.dx + side * r * .17, c.dy - r * .34),
-            Offset(c.dx - side * r * .1, c.dy - r * .22), line(.07));
-      }
-    }
-
-    final m = Offset(0, r * .24) + gaze * .4;
-    if (thinking) {
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: m + Offset(r * .06, r * .02),
-              width: r * .1,
-              height: r * .12),
-          ink);
-    } else if (happy || talking) {
-      // Open smile with a little tongue.
-      final mouth = Path()
-        ..moveTo(m.dx - r * .17, m.dy - r * .02)
-        ..quadraticBezierTo(
-            m.dx, m.dy + r * .32, m.dx + r * .17, m.dy - r * .02)
-        ..close();
-      canvas.drawPath(mouth, ink);
-      canvas.save();
-      canvas.clipPath(mouth);
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: m + Offset(0, r * .16), width: r * .2, height: r * .12),
-          Paint()..color = const Color(0xFFFF6F8E));
-      canvas.restore();
-    } else if (fierce) {
-      // A confident smirk.
-      canvas.drawPath(
-          Path()
-            ..moveTo(m.dx - r * .12, m.dy + r * .02)
-            ..quadraticBezierTo(
-                m.dx + r * .02, m.dy + r * .12, m.dx + r * .14, m.dy - r * .03),
-          line(.06));
-    } else {
-      canvas.drawPath(
-          Path()
-            ..moveTo(m.dx - r * .09, m.dy)
-            ..quadraticBezierTo(m.dx, m.dy + r * .08, m.dx + r * .09, m.dy),
-          line(.06));
-    }
+    // A little wave while Mochi talks.
+    final waving = talking && !cheering;
+    return MochiPose(
+        face: happy
+            ? MochiFace.happy
+            : sleepy
+                ? MochiFace.sleepy
+                : thinking
+                    ? MochiFace.calm
+                    : null,
+        open: open,
+        gaze: thinking
+            ? const Offset(8, -8)
+            : sleepy
+                ? Offset.zero
+                : Offset(math.sin(t * math.pi * 4) * 4, 0),
+        talking: talking,
+        left: cheering ? 1 : 0,
+        right: cheering || waving ? 1 : 0,
+        wobble: cheering
+            ? math.sin(t * math.pi * 8) * .2
+            : waving
+                ? math.sin(t * math.pi * 12) * .25
+                : math.sin(t * math.pi * 2) * .06);
   }
 
   void _sleepZs(Canvas canvas, double s, double t) {
@@ -652,5 +392,5 @@ class _RepPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RepPainter old) =>
-      old.mood != mood || old.talking != talking || old.flavour != flavour;
+      old.mood != mood || old.talking != talking || old.bright != bright || old.outfit != outfit || old.flavour != flavour;
 }

@@ -6,12 +6,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:setcraft/core/components/liquid_silver_bottom_bar.dart';
 import 'package:setcraft/features/mochi/mochi_flavour.dart';
 import 'package:setcraft/features/mochi/mochi_victory_view.dart';
 import 'package:setcraft/features/mochi/mochi_profile_view.dart';
 import 'package:setcraft/features/mochi/mochi_repository.dart';
 import 'package:setcraft/features/mochi/mochi_badge.dart';
-import 'package:setcraft/features/onboarding/components/coach_mascot.dart';
 
 const _boundary = ValueKey('mochi-xp-boundary');
 
@@ -157,21 +157,34 @@ void main() {
                 child: TextButton(
                     onPressed: () => MochiVictoryView.show(context, c,
                         stats: const VictoryStats(
-                            minutes: 52, sets: 20, volumeKg: 7980)),
+                            name: 'Push day',
+                            minutes: 52,
+                            sets: 20,
+                            volumeKg: 7980)),
                     child: const Text('open')))))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('LV 10'), findsWidgets);
+    // The level is in the title and over the bar.
+    expect(find.text('Level 10'), findsNWidgets(2));
+    expect(find.text('10 of 185 XP'), findsOneWidget);
     expect(find.text('+115'), findsOneWidget);
-    expect(find.textContaining('·  D rank'), findsOneWidget);
+    // The rank's own 100 waits for the rank page.
+    expect(find.text('+75'), findsOneWidget);
     await _capture(tester, 'level-up-end');
 
     await tester.tap(find.byKey(const ValueKey('mochi-victory-continue')));
     await tester.pumpAndSettle();
+    expect(find.text('D rank'), findsOneWidget);
+    expect(find.text('Level 10. You earned your first medal.'), findsOneWidget);
+    expect(find.text('+100'), findsOneWidget);
+    await _capture(tester, 'rank-up');
+
+    await tester.tap(find.byKey(const ValueKey('mochi-rank-later')));
+    await tester.pumpAndSettle();
     expect(find.byType(MochiVictoryView), findsNothing);
   });
 
-  testWidgets('Mochi profile shows XP ring, shop, look and every rank; rename and colour',
+  testWidgets('Mochi profile shows level, shop, look and every rank; rename and colour',
       (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -185,13 +198,14 @@ void main() {
     expect(find.text('Biscuit'), findsOneWidget);
     expect(find.text('255'), findsWidgets);
     expect(find.text('Ranks'), findsOneWidget);
-    expect(find.text('Level 10 · D rank'), findsOneWidget);
+    expect(find.textContaining('Level 10', findRichText: true), findsWidgets);
+    expect(find.text('10 levels to C'), findsOneWidget);
     expect(find.text('175 XP to level 11'), findsOneWidget);
-    expect(find.byKey(const ValueKey('mochi-profile-ring')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mochi-profile-xp')), findsOneWidget);
     await _capture(tester, 'profile-top');
 
     final list = find.byKey(const ValueKey('mochi-profile-list'));
-    await tester.drag(list, const Offset(0, -700));
+    await tester.drag(list, const Offset(0, -350));
     await tester.pumpAndSettle();
     expect(find.text("Today's quests"), findsNothing);
     expect(find.text('How to earn'), findsNothing);
@@ -199,7 +213,7 @@ void main() {
     for (final r in ['E', 'D', 'C', 'B', 'A', 'S', 'SS']) {
       expect(find.byKey(ValueKey('mochi-rank-$r')), findsOneWidget);
     }
-    expect(find.text('You are here'), findsOneWidget);
+    expect(find.text('D, you’re here'), findsOneWidget);
     await _capture(tester, 'profile-middle');
     await tester.drag(list, const Offset(0, -900));
     await tester.pumpAndSettle();
@@ -217,7 +231,9 @@ void main() {
 
     await tester.scrollUntilVisible(
         find.byKey(const ValueKey('mochi-profile-flavour-ube')), 200,
-        scrollable: find.descendant(of: list, matching: find.byType(Scrollable)));
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first);
     await tester.ensureVisible(
         find.byKey(const ValueKey('mochi-profile-flavour-ube')));
     await tester.pumpAndSettle();
@@ -230,32 +246,37 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
-  testWidgets('Today badge shows rank and XP ring, and opens Mochi',
+  testWidgets('Mochi button is the same glass and height as the bar, and opens Mochi',
       (tester) async {
-    tester.view.physicalSize = const Size(1170, 600);
+    tester.view.physicalSize = const Size(1179, 720);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     MochiRepository.shared.state.value = MochiState.fromJson(_server);
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(_app(const Scaffold(
+    await tester.pumpWidget(_app(Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(
-            child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Row(children: [
-                  Expanded(
-                      child: Text('Good evening, Vamsi',
-                          style: TextStyle(color: Colors.white))),
-                  MochiBadge(mood: CoachMood.cheer),
-                ]))))));
+        extendBody: true,
+        body: const SizedBox.expand(),
+        bottomNavigationBar: LiquidSilverBottomBar(
+            selectedIndex: 0,
+            onTabSelected: (_) {},
+            labels: const ['Today', 'Train', 'Body', 'Progress'],
+            trailing: const MochiBadge()))));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mochi-badge-ring')), findsOneWidget);
-    expect(find.byKey(const ValueKey('mochi-badge-rank')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mochi-badge-body')), findsOneWidget);
+    final button =
+        tester.getRect(find.byKey(const ValueKey('navigation-trailing')));
+    final bar =
+        tester.getRect(find.byKey(const ValueKey('navigation-capsule')));
+    expect(button.height, bar.height);
+    expect(button.top, bar.top);
+    final page = tester.getRect(find.byKey(const ValueKey('navigation-bar')));
+    expect(button.right, lessThanOrEqualTo(page.right - 16));
     expect(find.bySemanticsLabel('Mochi, level 10, D rank'), findsOneWidget);
     // No quest card, level chip or Aura pill on Today any more.
     expect(find.text("Today's quest"), findsNothing);
     expect(find.text('LV 10'), findsNothing);
-    await _capture(tester, 'today-badge');
+    await _capture(tester, 'mochi-button');
 
     await tester.tap(find.byKey(const ValueKey('mochi-badge')));
     await tester.pumpAndSettle();

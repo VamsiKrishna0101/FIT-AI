@@ -500,6 +500,116 @@ const _copy = <String, List<String>>{
     "Entrena mejor.\nGana fuerza.",
     "Allenati meglio.\nDiventa più forte."
   ],
+  "Pick your Mochi": [
+    "Wähle deinen Mochi",
+    "Choisissez votre Mochi",
+    "Välj din Mochi",
+    "Velg din Mochi",
+    "Vælg din Mochi",
+    "Kies je Mochi",
+    "Elige tu Mochi",
+    "Scegli il tuo Mochi"
+  ],
+  "Choose {name}": [
+    "{name} wählen",
+    "Choisir {name}",
+    "Välj {name}",
+    "Velg {name}",
+    "Vælg {name}",
+    "{name} kiezen",
+    "Elegir {name}",
+    "Scegli {name}"
+  ],
+  "Let's go! You've got this.": [
+    "Los geht’s! Du schaffst das.",
+    "C’est parti ! Vous allez y arriver.",
+    "Nu kör vi! Du klarar det.",
+    "Kom igjen! Du klarer dette.",
+    "Kom så! Du kan godt.",
+    "Kom op! Jij kunt dit.",
+    "¡Vamos! Tú puedes.",
+    "Andiamo! Ce la fai."
+  ],
+  "Slow and steady. Breathe, then lift.": [
+    "Ganz in Ruhe. Atmen, dann heben.",
+    "En douceur. Respirez, puis soulevez.",
+    "Lugnt och stadigt. Andas, lyft sedan.",
+    "Rolig og jevnt. Pust, så løft.",
+    "Stille og roligt. Træk vejret, og løft så.",
+    "Rustig aan. Adem in, dan tillen.",
+    "Con calma. Respira y luego levanta.",
+    "Con calma. Respira, poi solleva."
+  ],
+  "Four sets, then we try a new best.": [
+    "Vier Sätze, dann versuchen wir einen Rekord.",
+    "Quatre séries, puis on tente un record.",
+    "Fyra set, sedan siktar vi på nytt rekord.",
+    "Fire sett, så prøver vi på ny rekord.",
+    "Fire sæt, så går vi efter ny rekord.",
+    "Vier sets, dan gaan we voor een record.",
+    "Cuatro series y luego vamos a por un récord.",
+    "Quattro serie, poi proviamo un record."
+  ],
+  "The last rep is the one that counts.": [
+    "Die letzte Wiederholung zählt.",
+    "C’est la dernière répétition qui compte.",
+    "Den sista repetitionen är den som räknas.",
+    "Det er den siste repetisjonen som teller.",
+    "Det er den sidste gentagelse, der tæller.",
+    "De laatste herhaling telt.",
+    "La última repetición es la que cuenta.",
+    "È l’ultima ripetizione quella che conta."
+  ],
+  "Your loud, happy gym buddy": [
+    "Dein lauter, fröhlicher Gym-Buddy",
+    "Votre partenaire de salle bruyant et joyeux",
+    "Din högljudda, glada gymkompis",
+    "Din høylytte, glade treningskompis",
+    "Din højlydte, glade træningsmakker",
+    "Je luide, vrolijke gymmaatje",
+    "Tu compañero de gimnasio ruidoso y alegre",
+    "Il tuo compagno di palestra rumoroso e allegro"
+  ],
+  "Calm, kind, never judges": [
+    "Ruhig, freundlich, urteilt nie",
+    "Calme, gentil, ne juge jamais",
+    "Lugn, snäll, dömer aldrig",
+    "Rolig, snill, dømmer aldri",
+    "Rolig, venlig, dømmer aldrig",
+    "Rustig, lief, oordeelt nooit",
+    "Tranquilo, amable, nunca juzga",
+    "Calmo, gentile, non giudica mai"
+  ],
+  "Planner brain, loves numbers": [
+    "Plant gern, liebt Zahlen",
+    "Esprit planificateur, adore les chiffres",
+    "Planerare som älskar siffror",
+    "Planlegger som elsker tall",
+    "Planlægger, der elsker tal",
+    "Echte planner, dol op cijfers",
+    "Mente planificadora, ama los números",
+    "Mente organizzata, ama i numeri"
+  ],
+  "Tough love, no excuses": [
+    "Streng, aber fair, keine Ausreden",
+    "Exigeant, aucune excuse",
+    "Tuff kärlek, inga ursäkter",
+    "Streng, men snill, ingen unnskyldninger",
+    "Kærlig, men hård, ingen undskyldninger",
+    "Streng maar eerlijk, geen excuses",
+    "Exigente, sin excusas",
+    "Severo ma giusto, niente scuse"
+  ],
+  "Have an account?": [
+    "Schon ein Konto?",
+    "Déjà un compte ?",
+    "Har du ett konto?",
+    "Har du en konto?",
+    "Har du en konto?",
+    "Heb je een account?",
+    "¿Tienes una cuenta?",
+    "Hai un account?"
+  ],
   "Log in": [
     "Anmelden",
     "Se connecter",

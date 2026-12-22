@@ -160,6 +160,8 @@ class MochiState {
         .map((e) => e.cast<String, dynamic>())
         .toList();
     final next = j['nextRank'];
+    // `wardrobe` is the look of app versions before the round Mochi outfits.
+    final closet = j['closet'];
     final ranks = list('ranks')
         .map((r) => MochiRank(
             r['name'] as String? ?? '',
@@ -167,7 +169,9 @@ class MochiState {
             (r['aura'] as num?)?.toInt() ?? 0))
         .toList();
     return MochiState(
-        look: j['wardrobe'] is Map ? MochiLook.fromJson(j['wardrobe']) : null,
+        look: closet is Map
+            ? MochiLook.fromJson(closet, j['rank'] as String? ?? 'E')
+            : null,
         name: (j['name'] as String?)?.trim().isNotEmpty == true
             ? j['name'] as String
             : MochiProfile.defaultName,
@@ -177,7 +181,10 @@ class MochiState {
         xp: (j['xp'] as num?)?.toInt() ?? 0,
         xpToNext: (j['xpToNext'] as num?)?.toInt() ?? 50,
         totalXp: (j['totalXp'] as num?)?.toInt() ?? 0,
-        aura: (j['aura'] as num?)?.toInt() ?? 0,
+        aura: ((closet is Map ? closet['aura'] : null) as num? ??
+                    j['aura'] as num?)
+                ?.toInt() ??
+            0,
         xpToday: (j['xpToday'] as num?)?.toInt() ?? 0,
         rank: j['rank'] as String? ?? 'E',
         nextRank: next is Map
@@ -306,10 +313,6 @@ class MochiRepository {
     final cache = LocalCache.shared;
     final next = MochiState.fromJson(body);
     state.value = next;
-    final look = next.look;
-    if (look != null) {
-      MochiArt.warm(look.path(next.flavour.name, workout: true));
-    }
     await cache.saveJson(_cacheKey, body).catchError((_) {});
     // The server is the truth for the look once it has one.
     if (next.flavour != MochiProfile.flavour.value ||
@@ -361,17 +364,24 @@ class MochiRepository {
         .catchError((_) {});
   }
 
-  Future<Map<String, dynamic>> wardrobe() async {
+  /// Everything in the shop and whether this account can buy them.
+  Future<Map<String, dynamic>> closet() async {
     final res =
-        await ApiClient.shared.get<Map<String, dynamic>>('$path/wardrobe');
+        await ApiClient.shared.get<Map<String, dynamic>>('$path/closet');
     return res.data!;
   }
 
-  Future<void> equip(String item, {int? price}) async {
+  /// Wears an outfit or turns a transformation on; buys it with a [price].
+  /// [off] turns a transformation off again.
+  Future<void> equip(String item, {int? price, bool off = false}) async {
     await _loading;
     final response = await ApiClient.shared
         .post<Map<String, dynamic>>('$path/wardrobe', data: {
-      'action': price == null ? 'equip' : 'buy',
+      'action': off
+          ? 'remove'
+          : price == null
+              ? 'equip'
+              : 'buy',
       'item': item,
       if (price != null) 'price': price,
     });

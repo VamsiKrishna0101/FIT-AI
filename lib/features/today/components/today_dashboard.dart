@@ -22,8 +22,6 @@ import '../../../core/components/profile_avatar.dart';
 import '../../../core/navigation/onboarding_page_route.dart';
 import '../../wellness/models/sleep_edit_window.dart';
 import 'weekly_rhythm_calendar.dart';
-import '../../onboarding/components/coach_mascot.dart';
-import '../../mochi/mochi_badge.dart';
 import 'update_stats_card.dart';
 import '../../nutrition/components/nutrition_summary_card.dart';
 import '../../nutrition/components/water_intake_card.dart';
@@ -136,10 +134,6 @@ class TodayDashboard extends StatelessWidget {
         ? List.generate(7, (_) => const WeekDay(day: '', status: 'UNAVAILABLE'))
         : days;
     final actualToday = now ?? DateTime.now();
-    final coach = _coachLine(data?.todayWorkout,
-        hasPlan: hasPlan || free,
-        planGenerating: planGenerating && !free,
-        streakDays: data?.user.streakDays ?? 0);
     final editSleep = canEditSleepDate(date, actualToday) ? onSleep : null;
     final previousWeek =
         sleepWeekStart(date).isBefore(sleepWeekStart(actualToday));
@@ -200,7 +194,6 @@ class TodayDashboard extends StatelessWidget {
             clock: now ?? DateTime.now(),
             locale: locale,
             copy: copy,
-            mochi: MochiBadge(refreshToken: data, mood: coach.$2),
             onProfile: onProfile),
       ),
       Expanded(
@@ -398,32 +391,6 @@ class TodayDashboard extends StatelessWidget {
   }
 }
 
-/// Mochi's one line and mood for today, matched to the session's state. The
-/// badge at the top shows the mood.
-(String, CoachMood) _coachLine(HomeTodayWorkout? workout,
-    {required bool hasPlan,
-    required bool planGenerating,
-    required int streakDays}) {
-  // Streak milestones outrank everything else on the day they are reached.
-  if (const {3, 7, 14, 21, 30}.contains(streakDays) ||
-      (streakDays > 30 && streakDays % 30 == 0)) {
-    return ('{count} days in a row. Who even are you 🔥', CoachMood.cheer);
-  }
-  if (workout == null) {
-    if (planGenerating) {
-      return ("I'm building your week right now", CoachMood.thinking);
-    }
-    return hasPlan
-        ? ('Ready when you are. Let\'s train 💪', CoachMood.listening)
-        : ("Let's build your plan for this week", CoachMood.listening);
-  }
-  return switch (workout.status) {
-    'REST_DAY' => ('Rest day. Recovery builds muscle too', CoachMood.sleepy),
-    'COMPLETED' => ('Workout done today. Proud of you!', CoachMood.cheer),
-    _ => ('Ready when you are. Let\'s train 💪', CoachMood.listening),
-  };
-}
-
 class _Header extends StatelessWidget {
   final String name;
   final DateTime date;
@@ -431,16 +398,12 @@ class _Header extends StatelessWidget {
   final String locale;
   final SetcraftCopy copy;
   final VoidCallback onProfile;
-
-  /// Mochi's badge: the only gamification on Today.
-  final Widget? mochi;
   const _Header(
       {required this.name,
       required this.date,
       required this.clock,
       required this.locale,
       required this.copy,
-      this.mochi,
       required this.onProfile});
   @override
   Widget build(BuildContext context) {
@@ -467,7 +430,6 @@ class _Header extends StatelessWidget {
                 color: _muted, fontSize: 12, letterSpacing: -.1)),
       ])),
       const SizedBox(width: 12),
-      if (mochi != null) ...[mochi!, const SizedBox(width: 12)],
       ProfileAvatar(name: name, label: 'Settings', onTap: onProfile),
     ]);
   }

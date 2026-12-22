@@ -1,18 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/navigation/onboarding_page_route.dart';
 import '../../core/theme/ds_colors.dart';
-import '../onboarding/components/coach_mascot.dart';
+import '../../core/theme/ds_motion.dart';
+import 'mochi_drawing.dart';
 import 'mochi_flavour.dart';
 import 'mochi_outfit.dart';
 import 'mochi_repository.dart';
+import 'mochi_ride_bar.dart';
 import 'mochi_shop.dart';
 import 'mochi_visuals.dart';
 
-/// Mochi's own page, laid out like Today: Mochi in its XP ring with level and
-/// rank, a shop row, what Mochi is wearing, and every rank with its reward.
-/// Rename and change colour here.
+/// Mochi's own page: Mochi in its outfit's scene, the level and XP, what to
+/// save up for, the road of ranks, and its look. Rename and recolour here.
 class MochiProfileView extends StatefulWidget {
   const MochiProfileView({super.key});
   @override
@@ -21,12 +24,35 @@ class MochiProfileView extends StatefulWidget {
 
 class _MochiProfileViewState extends State<MochiProfileView> {
   final _repo = MochiRepository.shared;
-  MochiCatalog? _catalog;
+  final _scroll = ScrollController();
+
+  /// Names and colours from the app itself, until the server answers.
+  MochiCatalog _catalog = const MochiCatalog([], true);
+
+  /// The coloured stage has scrolled under the top bar.
+  bool _past = false;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
+    MochiCatalog.bundled().then((items) {
+      if (mounted && _catalog.items.isEmpty) {
+        setState(() => _catalog = MochiCatalog(items, true));
+      }
+    });
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final past = _scroll.offset > _Stage.height - 60;
+    if (past != _past) setState(() => _past = past);
   }
 
   Future<void> _reload() async {
@@ -34,7 +60,7 @@ class _MochiProfileViewState extends State<MochiProfileView> {
       final c = await MochiCatalog.load();
       if (mounted) setState(() => _catalog = c);
     } catch (_) {
-      // Mochi still shows; the shop row falls back to a plain link.
+      // Offline: Mochi still shows, with the list the app came with.
     }
   }
 
@@ -58,414 +84,739 @@ class _MochiProfileViewState extends State<MochiProfileView> {
     await _repo.update(flavour: f);
   }
 
-  Future<void> _shop({bool auras = false, String? item}) async {
-    await Navigator.of(context).push(AppPageRoute(
-        builder: (_) => MochiShop(auras: auras, item: item)));
+  Future<void> _shop({String? item, bool forms = false}) async {
+    await Navigator.of(context).push(
+        AppPageRoute(builder: (_) => MochiShop(item: item, forms: forms)));
     if (mounted) _reload();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        bottom: false,
-        child: ValueListenableBuilder<MochiState?>(
-          valueListenable: _repo.state,
-          builder: (context, live, _) {
-            final s = live ?? MochiState.starter();
-            return Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: MochiTopBar(title: 'Mochi', aura: s.aura),
-              ),
-              Expanded(
-                child: RefreshIndicator(
+  Widget build(BuildContext context) => ValueListenableBuilder<MochiState?>(
+        valueListenable: _repo.state,
+        builder: (context, live, _) {
+          final s = live ?? MochiState.starter();
+          final look = s.look ?? MochiLook.starter;
+          final outfit = _catalog.byId(look.outfit);
+          final form = look.form == null ? null : _catalog.byId(look.form!);
+          final top = MediaQuery.paddingOf(context).top;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value:
+                _past ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              body: Stack(children: [
+                RefreshIndicator(
                   color: Colors.black,
                   backgroundColor: Colors.white,
+                  edgeOffset: top + 40,
                   onRefresh: _reload,
                   child: ListView(
                     key: const ValueKey('mochi-profile-list'),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
+                    controller: _scroll,
+                    physics: const AlwaysScrollableScrollPhysics(
+                        parent: ClampingScrollPhysics()),
+                    padding: EdgeInsets.only(
+                        bottom: MediaQuery.paddingOf(context).bottom + 32),
                     children: [
-                      _Hero(state: s, onRename: () => _rename(s.name)),
-                      _Section('Shop',
-                          trailing: 'See all',
-                          key: const ValueKey('mochi-profile-shop'),
-                          onTap: _shop),
-                      _ShopRow(
+                      _Stage(
                           state: s,
-                          catalog: _catalog,
-                          onOpen: (item) => item == null
-                              ? _shop()
-                              : _shop(auras: !item.outfit, item: item.id)),
-                      const _Section('Your look'),
-                      _Look(
+                          look: look,
+                          outfit: outfit?.name,
+                          onRename: () => _rename(s.name),
+                          onShop: _shop),
+                      _Level(state: s),
+                      _Goal(
                           state: s,
+                          look: look,
                           catalog: _catalog,
-                          onOutfit: () => _shop(item: s.look?.outfit),
-                          onAura: () =>
-                              _shop(auras: true, item: s.look?.workoutAura),
-                          onFlavour: _pickFlavour),
+                          onOpen: (i) => _shop(item: i.id, forms: i.form)),
                       _Section('Ranks',
                           trailing: s.nextRank == null
                               ? null
-                              : '${s.nextRank!.level - s.level} levels to ${MochiState.rankLabel(s.nextRank!.name)}'),
-                      _Ranks(state: s),
+                              : '${s.nextRank!.level - s.level} levels to ${s.nextRank!.name}'),
+                      _Road(state: s),
+                      const _Section('Look'),
+                      _Looks(
+                          look: look,
+                          flavour: s.flavour,
+                          outfit: outfit,
+                          form: form,
+                          onOutfit: () => _shop(item: look.outfit),
+                          onForm: () => _shop(item: look.form, forms: true)),
+                      const _Section('Colour'),
+                      _Colours(onPick: _pickFlavour),
                     ],
                   ),
                 ),
+                _TopBar(aura: s.aura, past: _past),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
+/// Back and the Aura balance, always in reach.
+class _TopBar extends StatelessWidget {
+  final int aura;
+  final bool past;
+  const _TopBar({required this.aura, required this.past});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [
+              .6,
+              1
+            ],
+                colors: [
+              past ? Colors.black : const Color(0x00000000),
+              const Color(0x00000000)
+            ])),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    key: const ValueKey('mochi-back'),
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: Icon(Icons.arrow_back_ios_new_rounded,
+                        color: past ? Colors.white : mochiInk, size: 18),
+                    style: IconButton.styleFrom(
+                        backgroundColor: past
+                            ? const Color(0xFF2A2A2D)
+                            : mochiInk.withValues(alpha: .1),
+                        fixedSize: const Size.square(44)),
+                  ),
+                  MochiAuraPill(
+                      key: const ValueKey('mochi-profile-aura'), aura: aura),
+                ]),
+          ),
+        ),
+      );
+}
+
+class _Section extends StatelessWidget {
+  final String title;
+  final String? trailing;
+  const _Section(this.title, {this.trailing});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 30, 20, 12),
+        child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                  child: Semantics(
+                header: true,
+                child: Text(title,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.5)),
+              )),
+              if (trailing != null)
+                Text(trailing!,
+                    style: const TextStyle(
+                        color: _muted,
+                        fontSize: 14,
+                        letterSpacing: -.15,
+                        fontWeight: FontWeight.w500)),
+            ]),
+      );
+}
+
+const _muted = Color(0xFFA5A5AC), _surface = Color(0xFF1C1C1E);
+
+/// Mochi in its outfit's own scene, with its name and the way to the shop.
+class _Stage extends StatelessWidget {
+  final MochiState state;
+  final MochiLook look;
+  final String? outfit;
+  final VoidCallback onRename, onShop;
+  const _Stage(
+      {required this.state,
+      required this.look,
+      required this.outfit,
+      required this.onRename,
+      required this.onShop});
+
+  /// Below the status bar.
+  static const height = 322.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = MochiDrawing.colour(look.art);
+    final top = MediaQuery.paddingOf(context).top;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
+      child: Container(
+        color: colour,
+        height: top + height,
+        child: Stack(fit: StackFit.expand, children: [
+          MochiSceneView(outfit: look.outfit),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              height: 118,
+              width: double.infinity,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, .62],
+                          colors: [colour.withValues(alpha: 0), colour]))),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 68,
+            height: 220,
+            child: OverflowBox(
+              maxHeight: 262,
+              alignment: Alignment.bottomCenter,
+              child: Semantics(
+                image: true,
+                label: outfit == null ? 'Mochi' : 'Mochi in $outfit',
+                child: MochiFullBody(
+                    key: const ValueKey('mochi-profile-body'),
+                    look: look,
+                    flavour: state.flavour,
+                    size: 262),
               ),
-            ]);
-          },
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 16,
+            bottom: 16,
+            child: Row(children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  hint: 'Rename',
+                  child: InkWell(
+                    key: const ValueKey('mochi-profile-rename'),
+                    onTap: onRename,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(
+                                child: Text(state.name,
+                                    key: const ValueKey('mochi-profile-name'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        color: mochiInk,
+                                        fontSize: 25,
+                                        height: 1.15,
+                                        letterSpacing: -1,
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                              const SizedBox(width: 7),
+                              Icon(Icons.edit_rounded,
+                                  color: mochiInk.withValues(alpha: .6),
+                                  size: 16),
+                            ]),
+                            if (outfit != null)
+                              Text(outfit!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: mochiInk.withValues(alpha: .76),
+                                      fontSize: 14,
+                                      letterSpacing: -.15,
+                                      fontWeight: FontWeight.w500)),
+                          ]),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                key: const ValueKey('mochi-profile-shop'),
+                onPressed: onShop,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 50),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    backgroundColor: mochiInk,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder()),
+                child: const Text('Shop',
+                    style: TextStyle(
+                        fontSize: 16,
+                        letterSpacing: -.3,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The level as the one big number, over the XP bar.
+class _Level extends StatelessWidget {
+  final MochiState state;
+  const _Level({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    final maxed = s.level >= MochiState.maxLevel || s.xpToNext <= 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      child: Column(children: [
+        Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text.rich(
+                  key: const ValueKey('mochi-profile-level'),
+                  TextSpan(
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w600),
+                      children: [
+                        const TextSpan(
+                            text: 'Level ',
+                            style:
+                                TextStyle(fontSize: 18, letterSpacing: -.4)),
+                        TextSpan(
+                            text: '${s.level}',
+                            style: const TextStyle(
+                                fontSize: 52,
+                                height: 1,
+                                letterSpacing: -2,
+                                fontWeight: FontWeight.w700)),
+                      ])),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                    maxed
+                        ? 'Max level'
+                        : '${s.xpToNext - s.xp} XP to level ${s.level + 1}',
+                    key: const ValueKey('mochi-profile-xp-left'),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                        color: _muted,
+                        fontSize: 14,
+                        letterSpacing: -.15,
+                        fontWeight: FontWeight.w500)),
+              ),
+            ]),
+        MochiRideBar(
+            key: const ValueKey('mochi-profile-xp'),
+            progress: maxed ? 1 : s.xp / s.xpToNext,
+            flavour: s.flavour),
+      ]),
+    );
+  }
+}
+
+/// The next thing Mochi can have, and how far away it is.
+class _Goal extends StatelessWidget {
+  final MochiState state;
+  final MochiLook look;
+  final MochiCatalog catalog;
+  final ValueChanged<MochiShopItem> onOpen;
+  const _Goal(
+      {required this.state,
+      required this.look,
+      required this.catalog,
+      required this.onOpen});
+
+  /// Aura a finished workout pays.
+  static const _perWorkout = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    final aura = state.aura;
+    final open = catalog.items
+        .where((i) => !i.owned(look) && MochiDrawing.has(i.art(look)))
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+    if (open.isEmpty) return const SizedBox.shrink();
+    final ready = open.where((i) => i.price <= aura).lastOrNull;
+    final item = ready ?? open.first;
+    final left = item.price - aura;
+    final workouts = (left / _perWorkout).ceil();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      child: Material(
+        color: _surface,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('mochi-profile-goal'),
+          onTap: () => onOpen(item),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+            child: Row(children: [
+              _Thumb(
+                  item: item,
+                  art: item.art(look),
+                  flavour: state.flavour,
+                  width: 84,
+                  height: 78),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          ready != null
+                              ? 'You can get ${item.name}'
+                              : '${item.name} is next',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              letterSpacing: -.4,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text(
+                          ready != null
+                              ? '${item.price} of your $aura Aura'
+                              : '$left more Aura, about $workouts '
+                                  '${workouts == 1 ? 'workout' : 'workouts'}',
+                          style: const TextStyle(
+                              color: _muted,
+                              fontSize: 14,
+                              letterSpacing: -.15,
+                              fontWeight: FontWeight.w500)),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                            value: (aura / item.price).clamp(0.0, 1.0),
+                            minHeight: 8,
+                            color: Colors.white,
+                            backgroundColor: const Color(0xFF38383B)),
+                      ),
+                    ]),
+              ),
+            ]),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Section extends StatelessWidget {
-  final String title;
-  final String? trailing;
-  final VoidCallback? onTap;
-  const _Section(this.title, {super.key, this.trailing, this.onTap});
+/// Mochi in one item, on that item's colour and scene.
+class _Thumb extends StatelessWidget {
+  final MochiShopItem? item;
+  final String art;
+  final MochiFlavour flavour;
+  final double width, height;
+  const _Thumb(
+      {required this.item,
+      required this.art,
+      required this.flavour,
+      required this.width,
+      required this.height});
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
-          child: Row(children: [
-            Expanded(
-                child: Text(title,
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: width,
+          height: height,
+          color: item?.colour ?? const Color(0xFF2A2A2D),
+          child: Stack(alignment: Alignment.center, children: [
+            if (item != null)
+              Positioned.fill(
+                  child: Opacity(
+                      opacity: .8, child: MochiSceneView(outfit: item!.id))),
+            Padding(
+              padding: EdgeInsets.only(top: height * .08),
+              child: MochiStill(
+                  outfit: art, flavour: flavour, width: height * 1.05),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Every rank as a stop on one road, with what Mochi gets there.
+class _Road extends StatefulWidget {
+  final MochiState state;
+  const _Road({required this.state});
+
+  static const _stop = 112.0;
+
+  @override
+  State<_Road> createState() => _RoadState();
+}
+
+class _RoadState extends State<_Road> {
+  static int _at(MochiState s) =>
+      s.ranks.lastIndexWhere((r) => s.level >= r.level).clamp(0, 99);
+
+  /// Starts one stop before where Mochi is.
+  late final _scroll = ScrollController(
+      initialScrollOffset: ((_at(widget.state) - 1) * _Road._stop)
+          .clamp(0, double.infinity)
+          .toDouble());
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ranks = widget.state.ranks, current = _at(widget.state);
+    return SingleChildScrollView(
+      key: const ValueKey('mochi-profile-road'),
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (i, r) in ranks.indexed)
+          SizedBox(
+            key: ValueKey('mochi-rank-${r.name}'),
+            width: _Road._stop,
+            child: MergeSemantics(
+              child: Column(children: [
+                ColorFiltered(
+                  // Ranks ahead wait in the dark.
+                  colorFilter: i > current
+                      ? const ColorFilter.matrix([
+                          .30, .08, .02, 0, 0, //
+                          .04, .32, .02, 0, 0, //
+                          .04, .08, .30, 0, 0, //
+                          0, 0, 0, 1, 0,
+                        ])
+                      : const ColorFilter.mode(
+                          Color(0x00000000), BlendMode.dst),
+                  child: SizedBox(
+                    height: 126,
+                    child: Stack(alignment: Alignment.topCenter, children: [
+                      Positioned(
+                          left: 5,
+                          right: 5,
+                          bottom: 0,
+                          height: 46,
+                          child: CustomPaint(
+                              painter: _Plinth(mochiRankColour(r.name)))),
+                      Positioned(
+                          bottom: 27,
+                          child: MochiStill(
+                              outfit: 'rank-${r.name}',
+                              flavour: widget.state.flavour,
+                              width: 98)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                    i == current
+                        ? '${r.name}, you’re here'
+                        : '${r.name}, level ${r.level}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: i == current ? Colors.white : _muted,
+                        fontSize: 13,
+                        letterSpacing: -.15,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(mochiRankReward(r.name),
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -.3))),
-            if (trailing != null)
-              Text(trailing!,
-                  style: const TextStyle(color: DSColors.muted, fontSize: 13)),
-            if (onTap != null) ...[
-              const SizedBox(width: 3),
-              const Icon(Icons.chevron_right_rounded,
-                  color: DSColors.muted, size: 18),
+                        color: _muted, fontSize: 12.5, letterSpacing: -.1)),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// The round stand a rank's Mochi is on.
+class _Plinth extends CustomPainter {
+  final Color colour;
+  const _Plinth(this.colour);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const lid = 20.0;
+    final top = Rect.fromLTWH(0, 0, size.width, lid);
+    final side = Path()
+      ..moveTo(0, lid / 2)
+      ..lineTo(0, size.height - lid / 2)
+      ..arcTo(Rect.fromLTWH(0, size.height - lid, size.width, lid), math.pi,
+          -math.pi, false)
+      ..lineTo(size.width, lid / 2)
+      ..close();
+    canvas.drawPath(
+        side,
+        Paint()
+          ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                colour,
+                Color.lerp(colour, Colors.black, .45)!
+              ]).createShader(Offset.zero & size));
+    canvas.drawOval(top, Paint()..color = Color.lerp(colour, Colors.white, .5)!);
+  }
+
+  @override
+  bool shouldRepaint(_Plinth old) => old.colour != colour;
+}
+
+/// What Mochi wears and what it turns into. Each opens the shop there.
+class _Looks extends StatelessWidget {
+  final MochiLook look;
+  final MochiFlavour flavour;
+  final MochiShopItem? outfit, form;
+  final VoidCallback onOutfit, onForm;
+  const _Looks(
+      {required this.look,
+      required this.flavour,
+      required this.outfit,
+      required this.form,
+      required this.onOutfit,
+      required this.onForm});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(String key, String label, String name, MochiShopItem? item,
+            String art, VoidCallback onTap) =>
+        Expanded(
+          child: Material(
+            color: _surface,
+            borderRadius: BorderRadius.circular(28),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey(key),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Thumb(
+                          item: item,
+                          art: art,
+                          flavour: flavour,
+                          width: double.infinity,
+                          height: 112),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      letterSpacing: -.3,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text(label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: _muted,
+                                      fontSize: 13,
+                                      letterSpacing: -.1)),
+                            ]),
+                      ),
+                    ]),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        card('mochi-look-outfit', 'Outfit', outfit?.name ?? 'Outfit', outfit,
+            look.art, onOutfit),
+        const SizedBox(width: 10),
+        card('mochi-look-form', 'After a workout', form?.name ?? 'Transform',
+            form, look.form ?? MochiDrawing.bare, onForm),
+      ]),
+    );
+  }
+}
+
+/// The four Mochi colours.
+class _Colours extends StatelessWidget {
+  final ValueChanged<MochiFlavour> onPick;
+  const _Colours({required this.onPick});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<MochiFlavour>(
+        valueListenable: MochiProfile.flavour,
+        builder: (context, own, _) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            for (final f in MochiFlavour.values) ...[
+              if (f.index > 0) const SizedBox(width: 10),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: f == own,
+                  label: f.label,
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: ValueKey('mochi-profile-flavour-${f.name}'),
+                    onTap: () => onPick(f),
+                    child: Column(children: [
+                      AnimatedContainer(
+                        duration: DSMotion.reduced(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        height: 78,
+                        alignment: const Alignment(0, .3),
+                        decoration: BoxDecoration(
+                            color: _surface,
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(
+                                color: f == own
+                                    ? Colors.white
+                                    : const Color(0x00FFFFFF),
+                                width: 2.5)),
+                        child: MochiStill(
+                            outfit: MochiDrawing.bare, flavour: f, width: 74),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(f.label,
+                          style: TextStyle(
+                              color: f == own ? Colors.white : _muted,
+                              fontSize: 13,
+                              letterSpacing: -.1,
+                              fontWeight: FontWeight.w500)),
+                    ]),
+                  ),
+                ),
+              ),
             ],
           ]),
         ),
       );
-}
-
-class _Hero extends StatelessWidget {
-  final MochiState state;
-  final VoidCallback onRename;
-  const _Hero({required this.state, required this.onRename});
-  @override
-  Widget build(BuildContext context) {
-    final s = state;
-    const ring = 204.0, inner = ring - 4.5 * 4.4;
-    final maxed = s.level >= MochiState.maxLevel || s.xpToNext <= 0;
-    return MochiCard(
-      hero: true,
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-      child: Column(children: [
-        MochiXpRing(
-          key: const ValueKey('mochi-profile-ring'),
-          progress: maxed ? 1 : s.xp / s.xpToNext,
-          size: ring,
-          stroke: 4.5,
-          color: RankBadge.styleOf(s.rank).glow,
-          child: Padding(
-            padding: const EdgeInsets.only(top: inner * .06),
-            child: Center(
-              child: MochiFullBody(
-                  key: const ValueKey('mochi-profile-body'),
-                  look: s.look,
-                  flavour: s.flavour,
-                  size: inner * .9),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        InkWell(
-          key: const ValueKey('mochi-profile-rename'),
-          onTap: onRename,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(
-                child: Text(s.name,
-                    key: const ValueKey('mochi-profile-name'),
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -.6)),
-              ),
-              const SizedBox(width: 7),
-              const Icon(Icons.edit_rounded, color: DSColors.muted, size: 16),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          RankBadge(rank: s.rank, size: 24),
-          const SizedBox(width: 7),
-          Text('Level ${s.level} · ${MochiState.rankLabel(s.rank)}',
-              key: const ValueKey('mochi-profile-level'),
-              style: const TextStyle(color: DSColors.silver, fontSize: 14)),
-        ]),
-        const SizedBox(height: 8),
-        Text(maxed ? 'Max level' : '${s.xpToNext - s.xp} XP to level ${s.level + 1}',
-            key: const ValueKey('mochi-profile-xp-left'),
-            style: const TextStyle(color: DSColors.muted, fontSize: 13)),
-      ]),
-    );
-  }
-}
-
-/// A peek at the shop: three things you can buy next, cheapest outfits
-/// first. Without the catalog it is a plain link into the shop.
-class _ShopRow extends StatelessWidget {
-  final MochiState state;
-  final MochiCatalog? catalog;
-  final ValueChanged<MochiShopItem?> onOpen;
-  const _ShopRow(
-      {required this.state, required this.catalog, required this.onOpen});
-  @override
-  Widget build(BuildContext context) {
-    final look = state.look;
-    final c = catalog;
-    if (look == null || c == null) {
-      return Material(
-        color: DSColors.bgCard,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: DSColors.border, width: .7)),
-        child: InkWell(
-          key: const ValueKey('mochi-profile-shop-link'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => onOpen(null),
-          child: const Padding(
-            padding: EdgeInsets.all(16),
-            child: Row(children: [
-              Icon(Icons.checkroom_rounded, color: DSColors.silver, size: 22),
-              SizedBox(width: 12),
-              Expanded(
-                  child: Text('Outfits and workout auras',
-                      style: TextStyle(color: Colors.white, fontSize: 15))),
-              Icon(Icons.chevron_right_rounded,
-                  color: DSColors.muted, size: 20),
-            ]),
-          ),
-        ),
-      );
-    }
-    final next = [
-      ...c.items.where((i) => i.outfit && !i.owned(look)),
-      ...c.items.where((i) => !i.outfit && !i.owned(look)),
-    ]..sort((a, b) => a.outfit == b.outfit
-        ? a.price.compareTo(b.price)
-        : (a.outfit ? -1 : 1));
-    final shown = (next.isEmpty ? c.items : next).take(3).toList();
-    return Row(children: [
-      for (var i = 0; i < 3; i++) ...[
-        if (i > 0) const SizedBox(width: 8),
-        Expanded(
-          child: SizedBox(
-            height: 150,
-            child: i < shown.length
-                ? MochiShopTile(
-                    item: shown[i], look: look, onTap: () => onOpen(shown[i]))
-                : const SizedBox(),
-          ),
-        ),
-      ],
-    ]);
-  }
-}
-
-/// What Mochi wears now, and its colour. Each row opens the shop there.
-class _Look extends StatelessWidget {
-  final MochiState state;
-  final MochiCatalog? catalog;
-  final VoidCallback onOutfit, onAura;
-  final ValueChanged<MochiFlavour> onFlavour;
-  const _Look(
-      {required this.state,
-      required this.catalog,
-      required this.onOutfit,
-      required this.onAura,
-      required this.onFlavour});
-
-  static String _title(String slug) => slug
-      .split('-')
-      .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
-      .join(' ');
-
-  @override
-  Widget build(BuildContext context) {
-    final look = state.look;
-    Widget row(String key, String label, String id, VoidCallback onTap) =>
-        InkWell(
-          key: ValueKey(key),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-            child: Row(children: [
-              Container(
-                width: 42,
-                height: 46,
-                decoration: BoxDecoration(
-                    color: DSColors.bgInset,
-                    borderRadius: BorderRadius.circular(10)),
-                child: Image.asset('assets/mochi/$id.webp',
-                    errorBuilder: (_, __, ___) => const SizedBox()),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label,
-                          style: const TextStyle(
-                              color: DSColors.muted, fontSize: 12)),
-                      const SizedBox(height: 2),
-                      Text(catalog?.byId(id)?.name ?? _title(id),
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500)),
-                    ]),
-              ),
-              const Icon(Icons.chevron_right_rounded,
-                  color: DSColors.muted, size: 20),
-            ]),
-          ),
-        );
-    return Material(
-      color: DSColors.bgCard,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: DSColors.border, width: .7)),
-      child: Column(children: [
-        if (look != null) ...[
-          row('mochi-look-outfit', 'Outfit', look.outfit, onOutfit),
-          const Divider(height: 1, color: DSColors.border),
-          row('mochi-look-aura', 'Workout aura', look.workoutAura, onAura),
-          const Divider(height: 1, color: DSColors.border),
-        ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-          child: Row(children: [
-            const Expanded(
-                child: Text('Colour',
-                    style: TextStyle(color: Colors.white, fontSize: 15))),
-            ValueListenableBuilder<MochiFlavour>(
-              valueListenable: MochiProfile.flavour,
-              builder: (context, own, _) => Row(children: [
-                for (final f in MochiFlavour.values)
-                  Semantics(
-                    button: true,
-                    selected: f == own,
-                    label: f.label,
-                    child: GestureDetector(
-                      key: ValueKey('mochi-profile-flavour-${f.name}'),
-                      onTap: () => onFlavour(f),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.only(left: 6),
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: f == own
-                                    ? Colors.white
-                                    : Colors.transparent,
-                                width: 1.6)),
-                        child: CoachMascot(size: 30, flavour: f),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-/// Every rank: where you are, what is done, and the Aura each one pays.
-class _Ranks extends StatelessWidget {
-  final MochiState state;
-  const _Ranks({required this.state});
-  @override
-  Widget build(BuildContext context) {
-    final ranks = state.ranks;
-    final current = ranks.lastIndexWhere((r) => state.level >= r.level);
-    return MochiCard(
-      padding: EdgeInsets.zero,
-      child: Column(children: [
-        for (var i = 0; i < ranks.length; i++) ...[
-          if (i > 0) const Divider(height: 1, color: DSColors.border),
-          Container(
-            key: ValueKey('mochi-rank-${ranks[i].name}'),
-            color: i == current ? DSColors.bgRaised : null,
-            padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
-            child: Opacity(
-              opacity: i > current ? .55 : 1,
-              child: Row(children: [
-                RankBadge(
-                    rank: ranks[i].name,
-                    size: i == current ? 36 : 32,
-                    lit: i <= current),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(MochiState.rankLabel(ranks[i].name),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 2),
-                        Text(
-                            i == current
-                                ? 'You are here'
-                                : 'Level ${ranks[i].level}',
-                            style: const TextStyle(
-                                color: DSColors.muted, fontSize: 12.5)),
-                      ]),
-                ),
-                if (i < current)
-                  Container(
-                    width: 22,
-                    height: 22,
-                    decoration: const BoxDecoration(
-                        color: Color(0xFFE9E9EC), shape: BoxShape.circle),
-                    child: const Icon(Icons.check_rounded,
-                        size: 15, color: Colors.black),
-                  )
-                else if (ranks[i].aura > 0)
-                  Row(children: [
-                    const AuraCrystal(size: 12),
-                    const SizedBox(width: 4),
-                    Text('+${ranks[i].aura}',
-                        style: const TextStyle(
-                            color: DSColors.silver, fontSize: 13)),
-                  ]),
-              ]),
-            ),
-          ),
-        ],
-      ]),
-    );
-  }
 }
 
 /// Owns its text controller, so it lives exactly as long as the sheet.

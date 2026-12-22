@@ -6,6 +6,7 @@ import '../../../core/theme/fitness_theme.dart';
 import '../../auth/views/auth_view.dart';
 import '../components/onboarding_scaffold.dart';
 import '../../mochi/mochi_intro_flow.dart';
+import '../../mochi/mochi_visuals.dart' show mochiInk;
 import '../viewmodels/onboarding_controller.dart';
 import '../viewmodels/onboarding_viewmodel.dart';
 import '../../../core/branding/setcraft_brand.dart';
@@ -65,34 +66,31 @@ class _OnboardingViewState extends State<OnboardingView> {
     return FitnessTheme(
         child: Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-          child: Center(
-              child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 488),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          // Mochi comes first: pick a flavour, name it, then Mochi says hello
-          // and the plan questions start.
-          child: MochiIntroFlow(
-              busy: _saving || !_viewModel.ready,
-              onDone: _continue,
-              onLogIn: () => OnboardingPageRoute<void>(
-                      page: const AuthView(initialSignIn: true))
-                  .open(context),
-              topBar: Row(children: [
-                const SetcraftWordmark(),
-                const Spacer(),
-                TextButton(
-                    key: const ValueKey('onboarding-language'),
-                    onPressed: !_viewModel.ready ? null : _chooseLanguage,
-                    style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFCCCCD0),
-                        minimumSize: const Size(44, 44)),
-                    child: Text(language.nativeName,
-                        style: const TextStyle(fontSize: 11))),
-              ])),
-        ),
-      ))),
+      // Mochi comes first: pick a flavour, name it, then Mochi says hello and
+      // the plan questions start.
+      body: MochiIntroFlow(
+          busy: _saving || !_viewModel.ready,
+          onDone: _continue,
+          onLogIn: () => OnboardingPageRoute<void>(
+                  page: const AuthView(initialSignIn: true))
+              .open(context),
+          topBar: Row(children: [
+            Semantics(
+                label: SetcraftBrand.name,
+                image: true,
+                child: const SetcraftMark(size: 34, color: mochiInk)),
+            const Spacer(),
+            TextButton(
+                key: const ValueKey('onboarding-language'),
+                onPressed: !_viewModel.ready ? null : _chooseLanguage,
+                style: TextButton.styleFrom(
+                    foregroundColor: mochiInk, minimumSize: const Size(44, 44)),
+                child: Text(language.nativeName,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -.15))),
+          ])),
     ));
   }
 

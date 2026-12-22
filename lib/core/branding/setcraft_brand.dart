@@ -9,17 +9,19 @@ abstract final class SetcraftBrand {
 
 class SetcraftMark extends StatelessWidget {
   final double size;
-  const SetcraftMark({super.key, this.size = 44});
+  final Color color;
+  const SetcraftMark({super.key, this.size = 44, this.color = Colors.white});
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
         dimension: size,
-        child: const CustomPaint(painter: _SetcraftPainter()),
+        child: CustomPaint(painter: _SetcraftPainter(color)),
       );
 }
 
 class _SetcraftPainter extends CustomPainter {
-  const _SetcraftPainter();
+  final Color color;
+  const _SetcraftPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -35,9 +37,9 @@ class _SetcraftPainter extends CustomPainter {
           Rect.fromCircle(center: const Offset(512, 512), radius: outerRadius))
       ..addOval(
           Rect.fromCircle(center: const Offset(512, 512), radius: innerRadius));
-    canvas.drawPath(ring, Paint()..color = Colors.white);
+    canvas.drawPath(ring, Paint()..color = color);
     final symbolPaint = Paint()
-      ..color = Colors.white
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = SetcraftGeometry.symbolStroke
       ..strokeCap = StrokeCap.butt
@@ -47,7 +49,8 @@ class _SetcraftPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SetcraftPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SetcraftPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class SetcraftLockup extends StatelessWidget {

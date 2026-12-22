@@ -210,9 +210,12 @@ class _SubscriptionViewState extends State<SubscriptionView> {
   Widget _page() {
     final canLeave = widget.onContinueFree != null || Navigator.canPop(context);
     final media = MediaQuery.of(context);
-    // On a short phone the prices come first, so they never start below the
-    // buttons.
-    final short = media.size.height - media.padding.vertical < 700;
+    // On a short phone the prices and the code button come first, so they never
+    // start below the buttons. Some languages have a taller footer.
+    final tallFooter = const {'de', 'fr', 'es', 'it'}
+        .contains(Localizations.localeOf(context).languageCode);
+    final short =
+        media.size.height - media.padding.vertical < (tallFooter ? 810 : 740);
     return Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
@@ -264,13 +267,13 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                                           height: 1.4,
                                           color: FitnessTheme.muted)),
                                 ],
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 // App Review 3.1.2(c): what the subscription
                                 // includes and what each period costs is shown
                                 // in every state, members included.
                                 if (short) ..._plans(),
                                 const _FreeAndPro(),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 8),
                                 if (!short) ..._plans(),
                               ])),
                           Padding(
@@ -289,9 +292,16 @@ class _SubscriptionViewState extends State<SubscriptionView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // App Review 3.1.2(c): the sheet also names the subscription
+                // and says everything it includes, not only what was tapped.
                 Row(children: [
-                  const ProPill(),
-                  const Spacer(),
+                  const Expanded(
+                      child: Text('Setcraft Pro',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -.3))),
                   _closeButton()
                 ]),
                 const SizedBox(height: 4),
@@ -303,10 +313,20 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                         letterSpacing: -.7,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                FitnessText(feature.body,
-                    style: const TextStyle(
-                        fontSize: 14, height: 1.4, color: FitnessTheme.muted)),
-                const SizedBox(height: 18),
+                // The general sheet has nothing to add to the full list.
+                if (feature != ProFeature.any) ...[
+                  FitnessText(feature.body,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: FitnessTheme.muted)),
+                  const SizedBox(height: 8),
+                ],
+                const FitnessText(proIncludes,
+                    key: ValueKey('pro-sheet-includes'),
+                    style: TextStyle(
+                        fontSize: 14, height: 1.4, color: Colors.white)),
+                const SizedBox(height: 16),
                 ..._plans(),
                 const SizedBox(height: 4),
                 _checkout(offerFree: false),
@@ -370,7 +390,48 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                   onPressed: _busy ? null : _refresh,
                   child: const FitnessText('Retry'))),
       ],
+      if (!_unlocked && service.canRedeemCode) _codeButton(),
     ];
+  }
+
+  /// A saved code with a store offer, or null.
+  String? get _storeCode {
+    final code = service.creatorCode;
+    return !_unlocked &&
+            code?.usable == true &&
+            code!.inAppStore &&
+            service.canRedeemCode
+        ? code.code
+        : null;
+  }
+
+  /// Codes always go through Apple: its own sheet to type one, or its own page
+  /// for a saved one. Apple shows what the code changes, never this screen.
+  Widget _codeButton() {
+    final code = _storeCode;
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FilledButton.icon(
+            key: ValueKey(code == null
+                ? 'membership-redeem-code'
+                : 'membership-use-code'),
+            onPressed: _busy ? null : (code == null ? _redeem : _useSavedCode),
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF2C2C2E),
+                disabledBackgroundColor: const Color(0xFF1C1C1E),
+                foregroundColor: Colors.white,
+                disabledForegroundColor: FitnessTheme.muted,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size.fromHeight(46),
+                shape: const StadiumBorder()),
+            icon: const Icon(Icons.local_offer_outlined, size: 18),
+            label: FitnessText(code == null ? 'Have a code?' : 'Use {code}',
+                values: {if (code != null) 'code': code},
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.2))));
   }
 
   Widget _checkout({required bool offerFree}) {
@@ -385,8 +446,6 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     final message = service.error ?? service.notice;
     final code = service.creatorCode;
     final savedCode = !_unlocked && code?.usable == true ? code!.code : null;
-    final openSavedCode =
-        savedCode != null && code!.inAppStore && service.canRedeemCode;
     const note =
         TextStyle(fontSize: 12, height: 1.35, color: FitnessTheme.muted);
     // Very large text would let the fixed footer cover the plans, so it grows
@@ -488,21 +547,12 @@ class _SubscriptionViewState extends State<SubscriptionView> {
                     _link('Restore', _restore),
                     // Only that a code is saved. What it changes is for the
                     // store to show, never this screen.
-                    if (openSavedCode)
-                      _link('Use {code}', _useSavedCode,
-                          key: const ValueKey('membership-use-code'),
-                          values: {'code': savedCode},
-                          strong: true)
-                    else if (savedCode != null)
+                    if (savedCode != null && _storeCode == null)
                       FitnessText('Code {code} saved',
                           key: const ValueKey('membership-saved-code'),
                           values: {'code': savedCode},
                           style: const TextStyle(
                               fontSize: 11, color: FitnessTheme.muted)),
-                    // Apple's own sheet shows the offer once a code is typed.
-                    if (!_unlocked && service.canRedeemCode && !openSavedCode)
-                      _link('Have a code?', _redeem,
-                          key: const ValueKey('membership-redeem-code')),
                     _link('Terms of Use (EULA)',
                         () => service.openLegal('termsUrl')),
                     _link('Privacy Policy',
@@ -511,22 +561,14 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             ]));
   }
 
-  Widget _link(String label, VoidCallback action,
-          {Key? key,
-          bool strong = false,
-          Map<String, Object> values = const {}}) =>
-      TextButton(
-          key: key,
-          style: TextButton.styleFrom(
-              foregroundColor: strong ? Colors.white : FitnessTheme.muted,
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              minimumSize: const Size(36, 36)),
-          onPressed: _busy ? null : action,
-          child: FitnessText(label,
-              values: values,
-              style: TextStyle(
-                  fontSize: 11, fontWeight: strong ? FontWeight.w600 : null)));
+  Widget _link(String label, VoidCallback action) => TextButton(
+      style: TextButton.styleFrom(
+          foregroundColor: FitnessTheme.muted,
+          padding: const EdgeInsets.symmetric(horizontal: 1),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: const Size(36, 36)),
+      onPressed: _busy ? null : action,
+      child: FitnessText(label, style: const TextStyle(fontSize: 11)));
 
   String _accessSummary(SubscriptionAccess access) {
     final end = access.state == 'trial' ? access.trialEnd : access.paidEnd;
@@ -555,6 +597,10 @@ const membershipRows = [
   ('Mochi shop', false),
 ];
 
+/// The Pro rows above as one sentence, for the short sheet.
+const proIncludes =
+    'Includes AI weekly plans, food and water tracking, recovery check-ins, saved routines and the Mochi shop.';
+
 class _FreeAndPro extends StatelessWidget {
   const _FreeAndPro();
 
@@ -574,7 +620,7 @@ class _FreeAndPro extends StatelessWidget {
           border: Border.all(color: const Color(0x1CFFFFFF))),
       child: Column(children: [
         ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 33),
+            constraints: const BoxConstraints(minHeight: 30),
             child: _row(
                 const SizedBox(),
                 const FittedBox(
@@ -590,7 +636,7 @@ class _FreeAndPro extends StatelessWidget {
                   '${fitnessText(context, name)}: ${free ? '${fitnessText(context, 'Free')}, ' : ''}Pro',
               excludeSemantics: true,
               child: Container(
-                  constraints: const BoxConstraints(minHeight: 32),
+                  constraints: const BoxConstraints(minHeight: 26),
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   decoration: const BoxDecoration(
                       border:

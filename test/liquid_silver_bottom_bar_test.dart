@@ -13,7 +13,7 @@ class _NavigationPreview extends StatefulWidget {
   final bool reduced, rtl, highContrast;
   final List<String> labels;
   final ValueChanged<int>? onSelected;
-  final Widget? body;
+  final Widget? body, trailing;
   const _NavigationPreview(
       {this.scale = 1,
       this.reduced = false,
@@ -21,7 +21,8 @@ class _NavigationPreview extends StatefulWidget {
       this.highContrast = false,
       this.labels = const ['Today', 'Train', 'Body', 'Progress'],
       this.onSelected,
-      this.body});
+      this.body,
+      this.trailing});
   @override
   State<_NavigationPreview> createState() => _NavigationPreviewState();
 }
@@ -50,6 +51,7 @@ class _NavigationPreviewState extends State<_NavigationPreview> {
             bottomNavigationBar: LiquidSilverBottomBar(
                 selectedIndex: selected,
                 labels: widget.labels,
+                trailing: widget.trailing,
                 onTabSelected: (value) {
                   widget.onSelected?.call(value);
                   setState(() => selected = value);
@@ -152,6 +154,35 @@ void main() {
           {TargetPlatform.android, TargetPlatform.iOS}));
 
   for (final width in [320.0, 393.0, 768.0]) {
+    testWidgets('A round button floats beside the capsule at width $width',
+        (tester) async {
+      phone(tester, width: width);
+      final selections = <int>[];
+      var taps = 0;
+      await tester.pumpWidget(_NavigationPreview(
+          onSelected: selections.add,
+          trailing: GestureDetector(
+              key: const ValueKey('trailing'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => taps++)));
+      await tester.pumpAndSettle();
+      final capsule =
+          tester.getRect(find.byKey(const ValueKey('navigation-capsule')));
+      final button = tester.getRect(find.byKey(const ValueKey('trailing')));
+      expect(button.size, const Size(56, 56));
+      expect(capsule.height, closeTo(56, .01));
+      expect(button.top, closeTo(capsule.top, .01));
+      expect(button.left - capsule.right, closeTo(10, .01));
+      expect(capsule.left, closeTo(width - button.right, .01));
+      expect(capsule.left, greaterThanOrEqualTo(16));
+      await tester.tap(find.byKey(const ValueKey('trailing')));
+      expect(taps, 1);
+      expect(selections, isEmpty);
+      await tester.tap(find.byTooltip('Progress'));
+      await tester.pumpAndSettle();
+      expect(selections, [3]);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets(
         'Navigation reserves space and preserves comfortable taps at width $width',
         (tester) async {

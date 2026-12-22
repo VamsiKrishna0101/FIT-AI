@@ -2,134 +2,141 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/ds_colors.dart';
 import '../../core/theme/ds_motion.dart';
 import '../onboarding/components/onboarding_coach.dart';
 
-/// Shared black-and-white pieces of Mochi's XP look.
+/// Shared pieces of Mochi's screens.
 
 bool mochiLiveMotion(BuildContext context) =>
     OnboardingCoach.liveMotion &&
     !DSMotion.reduced(context) &&
     TickerMode.valuesOf(context).enabled;
 
-/// White XP bar with a soft glow and a slow shine sweeping across it.
-class MochiXpBar extends StatefulWidget {
-  final double progress;
-  final double height;
-  const MochiXpBar({super.key, required this.progress, this.height = 8});
-  @override
-  State<MochiXpBar> createState() => _MochiXpBarState();
-}
+/// What Mochi gets to wear at each rank.
+String mochiRankReward(String rank) => switch (rank) {
+      'D' => 'First medal',
+      'C' => 'Red cape',
+      'B' => 'Gold crown',
+      'A' => 'Blue glow',
+      'S' => 'Angel wings',
+      'SS' => 'Rainbow ring',
+      _ => 'Just hatched',
+    };
 
-class _MochiXpBarState extends State<MochiXpBar>
-    with SingleTickerProviderStateMixin {
-  late final _shine = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2600));
+/// Each rank's stand on the road.
+Color mochiRankColour(String rank) => Color(switch (rank) {
+      'D' => 0xFFF2B27E,
+      'C' => 0xFFD9DEEA,
+      'B' => 0xFFFFD773,
+      'A' => 0xFFA6DCFF,
+      'S' => 0xFFC39BFF,
+      'SS' => 0xFFFFB6D0,
+      _ => 0xFFC5C8D4,
+    });
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!mochiLiveMotion(context)) {
-      _shine.stop();
-    } else if (!_shine.isAnimating) {
-      _shine.repeat();
-    }
-  }
+/// Text and buttons on Mochi's coloured scenes.
+const mochiInk = Color(0xFF2B1522);
 
-  @override
-  void dispose() {
-    _shine.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: widget.height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.height),
-          child: Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: Color(0xFF38383B))),
-            FractionallySizedBox(
-              widthFactor: widget.progress.clamp(0.0, 1.0),
-              heightFactor: 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(widget.height),
-                    color: DSColors.silver),
-                child: AnimatedBuilder(
-                  animation: _shine,
-                  builder: (_, __) => FractionalTranslation(
-                    translation: Offset(-1 + _shine.value * 2.5, 0),
-                    child: const DecoratedBox(
-                        decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [
-                      Color(0x00FFFFFF),
-                      Color(0x88FFFFFF),
-                      Color(0x00FFFFFF)
-                    ]))),
-                  ),
-                ),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
-/// The Aura currency mark: a clean white four-point sparkle with a small
-/// twin, drawn like the app's other line-weight icons.
-class AuraCrystal extends StatelessWidget {
+/// Aura in Mochi's shop: a soft pink-to-blue sparkle.
+class AuraGem extends StatelessWidget {
   final double size;
-  final Color color;
-  const AuraCrystal({super.key, this.size = 18, this.color = DSColors.silver});
+  const AuraGem({super.key, this.size = 20});
   @override
   Widget build(BuildContext context) => SizedBox.square(
-      dimension: size, child: CustomPaint(painter: _AuraMarkPainter(color)));
+      dimension: size, child: const CustomPaint(painter: _AuraGemPainter()));
 }
 
-class _AuraMarkPainter extends CustomPainter {
-  final Color color;
-  _AuraMarkPainter(this.color);
+class _AuraGemPainter extends CustomPainter {
+  const _AuraGemPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final paint = Paint()..color = color;
-    canvas.drawPath(_star(Offset(w * .42, w * .56), w * .42), paint);
-    canvas.drawPath(_star(Offset(w * .82, w * .2), w * .16), paint);
+    canvas.scale(size.width / 24);
+    final gem = Path()
+      ..moveTo(12, .8)
+      ..quadraticBezierTo(13.8, 10.2, 23.2, 12)
+      ..quadraticBezierTo(13.8, 13.8, 12, 23.2)
+      ..quadraticBezierTo(10.2, 13.8, .8, 12)
+      ..quadraticBezierTo(10.2, 10.2, 12, .8)
+      ..close();
+    final paint = Paint()
+      ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFC2DA), Color(0xFFB9A2FF), Color(0xFF7FB4FF)])
+          .createShader(const Rect.fromLTWH(0, 0, 24, 24));
+    canvas.drawPath(gem, paint);
+    canvas.drawPath(
+        gem,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 2.5);
+    canvas.drawPath(
+        Path()
+          ..moveTo(12, 5)
+          ..quadraticBezierTo(12.5, 9.5, 9, 12),
+        Paint()
+          ..color = const Color(0xCCFFFFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 1.6);
   }
 
   @override
-  bool shouldRepaint(covariant _AuraMarkPainter old) => old.color != color;
+  bool shouldRepaint(_AuraGemPainter old) => false;
 }
 
-/// Aura balance pill for the right side of a header, styled like Today's
-/// calendar button.
-class AuraChip extends StatelessWidget {
+/// The Aura balance on Mochi's coloured scenes.
+class MochiAuraPill extends StatelessWidget {
   final int aura;
-  const AuraChip({super.key, required this.aura});
+  const MochiAuraPill({super.key, required this.aura});
+
   @override
   Widget build(BuildContext context) => Semantics(
         label: '$aura Aura',
+        excludeSemantics: true,
         child: Container(
-          height: 34,
-          padding: const EdgeInsets.fromLTRB(11, 0, 13, 0),
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: const EdgeInsets.fromLTRB(11, 0, 15, 0),
           decoration: BoxDecoration(
-              color: DSColors.bgCard,
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: DSColors.border, width: .7)),
+              color: Colors.white, borderRadius: BorderRadius.circular(21)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const AuraCrystal(size: 15),
+            const AuraGem(size: 20),
             const SizedBox(width: 7),
             Text('$aura',
                 style: const TextStyle(
-                    color: DSColors.silver,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500)),
+                    color: mochiInk,
+                    fontSize: 16,
+                    letterSpacing: -.2,
+                    fontWeight: FontWeight.w600)),
           ]),
         ),
       );
+}
+
+/// A full-width round button on Mochi's screens.
+class MochiWideButton extends StatelessWidget {
+  final String label;
+  final Color fill, ink;
+  final VoidCallback onTap;
+  const MochiWideButton(
+      {super.key,
+      required this.label,
+      required this.fill,
+      required this.ink,
+      required this.onTap});
+  @override
+  Widget build(BuildContext context) => FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          backgroundColor: fill,
+          foregroundColor: ink,
+          shape: const StadiumBorder()),
+      child: Text(label,
+          style: const TextStyle(
+              fontSize: 17, letterSpacing: -.3, fontWeight: FontWeight.w600)));
 }
 
 Path _star(Offset c, double r) {
@@ -141,26 +148,6 @@ Path _star(Offset c, double r) {
     i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
   }
   return p..close();
-}
-
-/// Four-point sparkle, used for glints.
-class MochiSparkle extends StatelessWidget {
-  final double size;
-  final Color color;
-  const MochiSparkle({super.key, this.size = 20, this.color = Colors.white});
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-      dimension: size, child: CustomPaint(painter: _SparklePainter(color)));
-}
-
-class _SparklePainter extends CustomPainter {
-  final Color color;
-  _SparklePainter(this.color);
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-      _star(size.center(Offset.zero), size.width / 2), Paint()..color = color);
-  @override
-  bool shouldRepaint(covariant _SparklePainter old) => old.color != color;
 }
 
 /// One rank's metal: light, mid and dark tones, its glow and the letter ink.
@@ -330,161 +317,4 @@ class _BadgePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _BadgePainter old) =>
       old.rank != rank || old.lit != lit;
-}
-
-/// White pill with the level, like the app's selected day.
-class MochiLevelPill extends StatelessWidget {
-  final int level;
-  final double fontSize;
-  const MochiLevelPill({super.key, required this.level, this.fontSize = 11});
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(
-            horizontal: fontSize * .75, vertical: fontSize * .2),
-        decoration: BoxDecoration(
-            color: const Color(0xFFE9E9EC),
-            borderRadius: BorderRadius.circular(99)),
-        child: Text('LV $level',
-            style: TextStyle(
-                color: Colors.black,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .3)),
-      );
-}
-
-/// Mochi inside a ring that fills with XP toward the next level, in the
-/// rank's colour. Used by the Today badge and the Mochi screen.
-class MochiXpRing extends StatelessWidget {
-  final double progress, size, stroke;
-  final Color color;
-  final Widget child;
-  const MochiXpRing(
-      {super.key,
-      required this.progress,
-      required this.size,
-      required this.color,
-      required this.child,
-      this.stroke = 3});
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: size,
-        child: Stack(children: [
-          Positioned.fill(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: progress.clamp(0.0, 1.0)),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) =>
-                  CustomPaint(painter: _XpRingPainter(v, color, stroke)),
-            ),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.all(stroke * 2.2),
-              child: ClipOval(
-                child: ColoredBox(color: DSColors.bgInset, child: child),
-              ),
-            ),
-          ),
-        ]),
-      );
-}
-
-class _XpRingPainter extends CustomPainter {
-  final double progress, stroke;
-  final Color color;
-  _XpRingPainter(this.progress, this.color, this.stroke);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    canvas.drawArc(
-        rect,
-        0,
-        math.pi * 2,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..color = Colors.white.withValues(alpha: .12));
-    if (progress <= 0) return;
-    canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        math.pi * 2 * progress,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round
-          ..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _XpRingPainter old) =>
-      old.progress != progress || old.color != color || old.stroke != stroke;
-}
-
-/// Back button, centred title and Aura balance: the top of Mochi's screens.
-class MochiTopBar extends StatelessWidget {
-  final String title;
-  final int aura;
-  const MochiTopBar({super.key, required this.title, required this.aura});
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 40,
-        child: Stack(alignment: Alignment.center, children: [
-          Text(title,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -.3)),
-          Row(children: [
-            Semantics(
-              button: true,
-              label: 'Back',
-              child: Material(
-                color: DSColors.bgCard,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  key: const ValueKey('mochi-back'),
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.maybePop(context),
-                  child: const SizedBox.square(
-                      dimension: 36,
-                      child: Icon(Icons.arrow_back_ios_new_rounded,
-                          color: DSColors.silver, size: 16)),
-                ),
-              ),
-            ),
-            const Spacer(),
-            AuraChip(key: const ValueKey('mochi-aura'), aura: aura),
-          ]),
-        ]),
-      );
-}
-
-/// The Today card surface: dark grey, 18 px corners, hairline border.
-class MochiCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final bool hero;
-  const MochiCard(
-      {super.key,
-      required this.child,
-      this.padding = const EdgeInsets.all(16),
-      this.hero = false});
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-            color: DSColors.bgCard,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: hero ? DSColors.borderHi : DSColors.border, width: .7)),
-        child: child,
-      );
 }

@@ -261,7 +261,9 @@ void main() {
     expect(find.text('Generate plan'), findsNothing);
     expect(find.text('Add exercise'), findsWidgets);
     final plan = find.byKey(const ValueKey('train-weekly-plan'));
-    await tester.ensureVisible(plan);
+    // The guides' picture cards come first.
+    await tester.scrollUntilVisible(plan, 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.descendant(of: plan, matching: find.text('Pro')),
         findsOneWidget);

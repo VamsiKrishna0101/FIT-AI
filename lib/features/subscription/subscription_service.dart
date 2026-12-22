@@ -163,7 +163,8 @@ class SubscriptionService extends ChangeNotifier {
     final key = ios
         ? const String.fromEnvironment('REVENUECAT_IOS_KEY',
             defaultValue: 'appl_JeWpuFoZFkyUzLKctzvLubqjHYi')
-        : const String.fromEnvironment('REVENUECAT_ANDROID_KEY');
+        : const String.fromEnvironment('REVENUECAT_ANDROID_KEY',
+            defaultValue: 'goog_TjCyRQNurkiEiFOdMSNaaIBcncs');
     if (key.isEmpty) {
       throw StateError('Store billing is not configured for this release.');
     }

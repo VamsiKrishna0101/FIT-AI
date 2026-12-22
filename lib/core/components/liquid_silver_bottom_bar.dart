@@ -38,12 +38,19 @@ class LiquidSilverBottomBar extends StatefulWidget {
 
   /// Wraps each tab's button, for example so a guided tour can point at it.
   final Widget Function(int index, Widget button)? wrapTab;
+
+  /// A round [trailingSize] button of the same glass beside the capsule, which
+  /// then grows to the same height.
+  final Widget? trailing;
+  static const double trailingSize = 56;
+  static const double _trailingGap = 10;
   const LiquidSilverBottomBar({
     super.key,
     required this.selectedIndex,
     required this.onTabSelected,
     required this.labels,
     this.wrapTab,
+    this.trailing,
   })  : assert(labels.length == 4),
         assert(selectedIndex >= 0 && selectedIndex < 4);
 
@@ -209,19 +216,30 @@ class _LiquidSilverBottomBarState extends State<LiquidSilverBottomBar>
     final direction = Directionality.of(context);
     // Float clear of the home indicator with visible page beneath the glass.
     final bottom = MediaQuery.paddingOf(context).bottom + 12;
+    final trailing = widget.trailing;
+    final tabHeight = trailing == null
+        ? _tabHeight
+        : LiquidSilverBottomBar.trailingSize - _shellInset * 2;
+    final margin = trailing == null ? 32.0 : 16.0;
     return Padding(
       key: const ValueKey('navigation-bar'),
-      padding: EdgeInsets.fromLTRB(32, 8, 32, bottom),
+      padding: EdgeInsets.fromLTRB(margin, 8, margin, bottom),
       child: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 372),
-            child: LayoutBuilder(builder: (context, constraints) {
+            constraints: BoxConstraints(
+                maxWidth: trailing == null
+                    ? 372
+                    : 372 +
+                        LiquidSilverBottomBar._trailingGap +
+                        LiquidSilverBottomBar.trailingSize),
+            child: _beside(trailing, highContrast,
+                LayoutBuilder(builder: (context, constraints) {
               final size =
-                  Size(constraints.maxWidth - _shellInset * 2, _tabHeight);
+                  Size(constraints.maxWidth - _shellInset * 2, tabHeight);
               return _GlassCapsule(
                 key: const ValueKey('navigation-capsule'),
                 highContrast: highContrast,
@@ -271,12 +289,26 @@ class _LiquidSilverBottomBarState extends State<LiquidSilverBottomBar>
                   ),
                 ),
               );
-            }),
+            })),
           ),
         ),
       ),
     );
   }
+
+  Widget _beside(Widget? trailing, bool highContrast, Widget capsule) =>
+      trailing == null
+      ? capsule
+      : Row(children: [
+          Expanded(child: capsule),
+          const SizedBox(width: LiquidSilverBottomBar._trailingGap),
+          SizedBox.square(
+              dimension: LiquidSilverBottomBar.trailingSize,
+              child: _GlassCapsule(
+                  key: const ValueKey('navigation-trailing'),
+                  highContrast: highContrast,
+                  child: trailing)),
+        ]);
 
   Widget _tab(int index, Duration duration) {
     final selected = (_previewIndex ?? widget.selectedIndex) == index;
@@ -330,9 +362,8 @@ class _TabFace extends StatelessWidget {
             fontWeight: FontWeight.w600,
             letterSpacing: .2,
             color: color);
-    return SizedBox(
-      height: _tabHeight,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         NavigationGlyph(kind: kind, color: color, size: 20),
         const SizedBox(height: 2),
         Padding(

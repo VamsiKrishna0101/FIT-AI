@@ -662,6 +662,7 @@ class _WorkoutSessionViewState extends State<WorkoutSessionView>
       if (!mounted) return;
       await MochiVictoryView.show(context, gained,
           stats: VictoryStats(
+              name: _day.displayName(context),
               minutes: (_day.durationSeconds / 60).round(),
               sets: _day.loggedSets,
               volumeKg: _day.volume));

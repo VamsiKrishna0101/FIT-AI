@@ -6,7 +6,7 @@ class Endpoints {
   );
   static final String baseUrl = _configuredBaseUrl.isNotEmpty
       ? _configuredBaseUrl
-      : 'https://a101-2401-4900-8fce-de75-e080-473b-e842-2ced.ngrok-free.app';
+      : 'https://api.setcraft.fit';
 
   // Auth
   static const String sendOtp = '/api/auth/send-otp';

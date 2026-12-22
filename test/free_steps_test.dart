@@ -59,6 +59,9 @@ class CodeMembership extends DollarMembership {
   bool get canRedeemCode => ios;
   @override
   Future<void> redeemSavedCode() async => redeemed++;
+  int appleSheets = 0;
+  @override
+  Future<void> redeemCode() async => appleSheets++;
 }
 
 const ready = CreatorCode(code: 'ALEX20', usable: true, inAppStore: true);
@@ -409,8 +412,19 @@ void main() {
         for (final text in tester.widgetList<Text>(find.byType(Text)))
           text.data ?? ''
       ].join('\n');
+      for (final button in [use, other]) {
+        if (button.evaluate().isEmpty) continue;
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getSize(button), const Size(353, 46));
+      }
       expect(words, isNot(contains('20%')));
       expect(words.toLowerCase(), isNot(contains('discount')));
+      if (other.evaluate().isNotEmpty) {
+        await tester.tap(other);
+        await tester.pumpAndSettle();
+        expect(service.appleSheets, 1);
+        expect(service.purchases, 0);
+      }
       if (link) {
         await tester.tap(use);
         await tester.pumpAndSettle();
@@ -472,6 +486,13 @@ void main() {
                 findsOneWidget);
             final area =
                 tester.getRect(find.byKey(const ValueKey('membership-scroll')));
+            // The big code button is fully on screen without scrolling.
+            final button = tester.getRect(find.byKey(ValueKey(code == ready
+                ? 'membership-use-code'
+                : 'membership-redeem-code')));
+            expect(button.height, 46);
+            expect(button.bottom, lessThanOrEqualTo(area.bottom),
+                reason: '$device $language');
             if (code == ready) {
               expect(
                   find

@@ -77,7 +77,7 @@ enum ProFeature {
   schedule('Make the week your own',
       'Move training days, set rest days and rename workouts.'),
   shop('Give Mochi a new look',
-      'Spend the Aura you earn on outfits and workout auras.'),
+      'Spend the Aura you earn on outfits and transformations.'),
   any('This is part of Pro',
       'Get weekly plans, food and water tracking, recovery and saved routines.');
 

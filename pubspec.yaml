@@ -82,8 +82,7 @@ flutter:
     - assets/branding/setcraft-welcome-training-v2.png
     - assets/branding/trial-bin.png
     - assets/onboarding_images/
-    - assets/mochi/
-    - assets/mochi/try_on/
+    - assets/mochi/shop_catalog.json
     - assets/onboarding_bodies/
     - assets/exercise_anatomy/
     - assets/anatomy/LICENSE

@@ -141,6 +141,13 @@ void main() {
     for (final (name, _) in membershipRows) {
       expect(proCopy, contains(name));
     }
+    // The sheet's sentence names every Pro row of the table.
+    expect(proCopy, contains(proIncludes));
+    for (final (name, free) in membershipRows) {
+      if (!free) {
+        expect(proIncludes.toLowerCase(), contains(name.toLowerCase()));
+      }
+    }
   });
 
   testWidgets('Continue free opens the app and is remembered per account',
@@ -265,6 +272,9 @@ void main() {
         await tester.tap(find.text('OPEN'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$language $feature');
+        // App Review 3.1.2(c): the name and everything Pro includes.
+        expect(find.text('Setcraft Pro'), findsOneWidget);
+        expect(find.byKey(const ValueKey('pro-sheet-includes')), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('membership-close')));
         await tester.pumpAndSettle();
       }
@@ -347,7 +357,16 @@ void main() {
       await tester.tap(find.text('OPEN'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      // The trial button is on screen without scrolling the sheet.
+      expect(
+          find
+              .byKey(const ValueKey('membership-primary-action'))
+              .hitTestable(),
+          findsOneWidget);
       await save(tester, 'pro-sheet-$name');
+      // Close it, or the next phone cannot open its own sheet.
+      await tester.tap(find.byKey(const ValueKey('membership-close')));
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
     });
   }

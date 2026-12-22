@@ -1,15 +1,195 @@
 // Copy for the free, ready-made workout guides.
 const guideCopyLocales = ['de', 'fr', 'sv', 'no', 'da', 'nl', 'es', 'it'];
 const guideCopy = <String, List<String>>{
-  'Workout guides': [
-    'Trainingspläne',
-    'Programmes prêts à suivre',
-    'Träningsguider',
-    'Treningsguider',
-    'Træningsguider',
-    'Trainingsgidsen',
-    'Guías de entrenamiento',
-    'Guide di allenamento'
+  'Chest, back and legs': [
+    'Brust, Rücken und Beine',
+    'Pectoraux, dos et jambes',
+    'Bröst, rygg och ben',
+    'Bryst, rygg og bein',
+    'Bryst, ryg og ben',
+    'Borst, rug en benen',
+    'Pecho, espalda y pierna',
+    'Petto, schiena e gambe'
+  ],
+  'Chest, back and legs at home': [
+    'Brust, Rücken, Beine zu Hause',
+    'Pectoraux, dos, jambes à la maison',
+    'Bröst, rygg och ben hemma',
+    'Bryst, rygg og bein hjemme',
+    'Bryst, ryg og ben hjemme',
+    'Borst, rug en benen thuis',
+    'Pecho, espalda y pierna en casa',
+    'Petto, schiena e gambe a casa'
+  ],
+  'Chest, back, legs and shoulders': [
+    'Brust, Rücken, Beine und Schultern',
+    'Pectoraux, dos, jambes et épaules',
+    'Bröst, rygg, ben och axlar',
+    'Bryst, rygg, bein og skuldre',
+    'Bryst, ryg, ben og skuldre',
+    'Borst, rug, benen en schouders',
+    'Pecho, espalda, pierna y hombros',
+    'Petto, schiena, gambe e spalle'
+  ],
+  'Chest and biceps': [
+    'Brust und Bizeps',
+    'Pectoraux et biceps',
+    'Bröst och biceps',
+    'Bryst og biceps',
+    'Bryst og biceps',
+    'Borst en biceps',
+    'Pecho y bíceps',
+    'Petto e bicipiti'
+  ],
+  'Back and triceps': [
+    'Rücken und Trizeps',
+    'Dos et triceps',
+    'Rygg och triceps',
+    'Rygg og triceps',
+    'Ryg og triceps',
+    'Rug en triceps',
+    'Espalda y tríceps',
+    'Schiena e tricipiti'
+  ],
+  'Legs and shoulders': [
+    'Beine und Schultern',
+    'Jambes et épaules',
+    'Ben och axlar',
+    'Bein og skuldre',
+    'Ben og skuldre',
+    'Benen en schouders',
+    'Pierna y hombros',
+    'Gambe e spalle'
+  ],
+  'Shoulders and core': [
+    'Schultern und Core',
+    'Épaules et gainage',
+    'Axlar och bål',
+    'Skuldre og kjerne',
+    'Skuldre og core',
+    'Schouders en core',
+    'Hombros y core',
+    'Spalle e core'
+  ],
+  'Glutes and legs': [
+    'Po und Beine',
+    'Fessiers et jambes',
+    'Säte och ben',
+    'Sete og bein',
+    'Baller og ben',
+    'Billen en benen',
+    'Glúteos y pierna',
+    'Glutei e gambe'
+  ],
+  'Guided workouts': [
+    'Geführte Workouts',
+    'Entraînements guidés',
+    'Guidade träningspass',
+    'Guidede økter',
+    'Guidede træninger',
+    'Begeleide workouts',
+    'Entrenamientos guiados',
+    'Allenamenti guidati'
+  ],
+  'See all': [
+    'Alle ansehen',
+    'Tout voir',
+    'Visa alla',
+    'Se alle',
+    'Se alle',
+    'Alles bekijken',
+    'Ver todo',
+    'Vedi tutti'
+  ],
+  'Push, pull, legs, upper, lower': [
+    'Push, Pull, Beine, Ober- und Unterkörper',
+    'Push, pull, jambes, haut et bas du corps',
+    'Press, drag, ben, över- och underkropp',
+    'Press, trekk, bein, over- og underkropp',
+    'Pres, træk, ben, over- og underkrop',
+    'Push, pull, benen, boven- en onderlichaam',
+    'Empuje, tirón, pierna, tren superior e inferior',
+    'Spinta, tirata, gambe, parte alta e bassa'
+  ],
+  'Push, pull, legs twice': [
+    'Zweimal Push, Pull, Beine',
+    'Push, pull, jambes deux fois',
+    'Press, drag, ben två gånger',
+    'Press, trekk, bein to ganger',
+    'Pres, træk, ben to gange',
+    'Twee keer push, pull, benen',
+    'Empuje, tirón y pierna dos veces',
+    'Spinta, tirata, gambe due volte'
+  ],
+  'Push, pull, legs and core': [
+    'Push, Pull, Beine und Core',
+    'Push, pull, jambes et gainage',
+    'Press, drag, ben och bål',
+    'Press, trekk, bein og kjerne',
+    'Pres, træk, ben og core',
+    'Push, pull, benen en core',
+    'Empuje, tirón, pierna y core',
+    'Spinta, tirata, gambe e core'
+  ],
+  'Pick your {count} days': [
+    'Wähle deine {count} Tage',
+    'Choisissez vos {count} jours',
+    'Välj dina {count} dagar',
+    'Velg dine {count} dager',
+    'Vælg dine {count} dage',
+    'Kies je {count} dagen',
+    'Elige tus {count} días',
+    'Scegli i tuoi {count} giorni'
+  ],
+  'Leave a rest day between them if you can.': [
+    'Lass wenn möglich einen Ruhetag dazwischen.',
+    'Laissez un jour de repos entre eux si possible.',
+    'Lägg en vilodag emellan om du kan.',
+    'Legg en hviledag imellom om du kan.',
+    'Læg en hviledag imellem, hvis du kan.',
+    'Houd er als het kan een rustdag tussen.',
+    'Deja un día de descanso entre ellos si puedes.',
+    'Se puoi, lascia un giorno di riposo in mezzo.'
+  ],
+  'You rest on the other days.': [
+    'An den anderen Tagen ruhst du dich aus.',
+    'Vous vous reposez les autres jours.',
+    'Du vilar de andra dagarna.',
+    'Du hviler de andre dagene.',
+    'Du hviler de andre dage.',
+    'Op de andere dagen rust je.',
+    'Descansas los demás días.',
+    'Negli altri giorni riposi.'
+  ],
+  'Start this guide': [
+    'Diesen Plan starten',
+    'Commencer ce programme',
+    'Starta den här guiden',
+    'Start denne guiden',
+    'Start denne guide',
+    'Start deze gids',
+    'Empezar esta guía',
+    'Inizia questa guida'
+  ],
+  'Repeats every week. Remove it any time.': [
+    'Wiederholt sich jede Woche. Du kannst ihn jederzeit entfernen.',
+    'Se répète chaque semaine. Retirez-le à tout moment.',
+    'Upprepas varje vecka. Ta bort den när du vill.',
+    'Gjentas hver uke. Fjern den når du vil.',
+    'Gentages hver uge. Fjern den, når du vil.',
+    'Herhaalt elke week. Je kunt hem altijd verwijderen.',
+    'Se repite cada semana. Quítala cuando quieras.',
+    'Si ripete ogni settimana. Rimuovila quando vuoi.'
+  ],
+  'These are the same for everyone. Want a plan made just for you?': [
+    'Diese Pläne sind für alle gleich. Möchtest du einen nur für dich?',
+    'Ils sont identiques pour tous. Envie d’un programme rien que pour vous ?',
+    'De här är likadana för alla. Vill du ha ett program bara för dig?',
+    'Disse er like for alle. Vil du ha en plan laget bare for deg?',
+    'De er ens for alle. Vil du have en plan lavet kun til dig?',
+    'Deze zijn voor iedereen hetzelfde. Wil je een schema speciaal voor jou?',
+    'Son iguales para todos. ¿Quieres un plan hecho solo para ti?',
+    'Sono uguali per tutti. Vuoi un piano fatto solo per te?'
   ],
   'Ready-made weeks for gym and home': [
     'Fertige Wochen für Studio und Zuhause',
@@ -51,45 +231,15 @@ const guideCopy = <String, List<String>>{
     'En casa',
     'A casa'
   ],
-  'Gym + home': [
-    'Studio + Zuhause',
-    'Salle + maison',
-    'Gym + hemma',
-    'Gym + hjemme',
-    'Gym + hjemme',
-    'Gym + thuis',
-    'Gimnasio + casa',
-    'Palestra + casa'
-  ],
-  'New to training, or back after a break.': [
-    'Neu im Training oder zurück nach einer Pause.',
-    'Vous débutez ou reprenez après une pause.',
-    'Ny på träning, eller tillbaka efter en paus.',
-    'Ny på trening, eller tilbake etter en pause.',
-    'Ny til træning, eller tilbage efter en pause.',
-    'Nieuw met trainen, of terug na een pauze.',
-    'Empiezas a entrenar o vuelves tras una pausa.',
-    'Inizi ad allenarti o torni dopo una pausa.'
-  ],
-  'You have trained for 6 months or more.': [
-    'Du trainierst seit mindestens 6 Monaten.',
-    'Vous vous entraînez depuis 6 mois ou plus.',
-    'Du har tränat i minst 6 månader.',
-    'Du har trent i minst 6 måneder.',
-    'Du har trænet i mindst 6 måneder.',
-    'Je traint al 6 maanden of langer.',
-    'Llevas 6 meses o más entrenando.',
-    'Ti alleni da almeno 6 mesi.'
-  ],
-  'You have trained for years and recover well.': [
-    'Du trainierst seit Jahren und erholst dich gut.',
-    'Vous vous entraînez depuis des années et récupérez bien.',
-    'Du har tränat i flera år och återhämtar dig bra.',
-    'Du har trent i flere år og restituerer deg godt.',
-    'Du har trænet i årevis og restituerer godt.',
-    'Je traint al jaren en herstelt goed.',
-    'Llevas años entrenando y te recuperas bien.',
-    'Ti alleni da anni e recuperi bene.'
+  'Gym and home': [
+    'Studio und Zuhause',
+    'Salle et maison',
+    'Gym och hemma',
+    'Gym og hjemme',
+    'Gym og hjemme',
+    'Gym en thuis',
+    'Gimnasio y casa',
+    'Palestra e casa'
   ],
   '{count} days a week': [
     '{count} Tage pro Woche',
@@ -100,16 +250,6 @@ const guideCopy = <String, List<String>>{
     '{count} dagen per week',
     '{count} días por semana',
     '{count} giorni a settimana'
-  ],
-  'Repeats every week': [
-    'Jede Woche neu',
-    'Chaque semaine',
-    'Upprepas varje vecka',
-    'Gjentas hver uke',
-    'Gentages hver uge',
-    'Elke week opnieuw',
-    'Se repite cada semana',
-    'Si ripete ogni settimana'
   ],
   'In your plan': [
     'In deinem Plan',
@@ -130,16 +270,6 @@ const guideCopy = <String, List<String>>{
     'Gymapparatuur',
     'Equipo de gimnasio',
     'Attrezzi da palestra'
-  ],
-  'A resistance band': [
-    'Ein Widerstandsband',
-    'Une bande élastique',
-    'Ett träningsband',
-    'En treningsstrikk',
-    'En træningselastik',
-    'Een weerstandsband',
-    'Una banda elástica',
-    'Una banda elastica'
   ],
   'Dumbbells and a band': [
     'Kurzhanteln und ein Band',
@@ -211,26 +341,6 @@ const guideCopy = <String, List<String>>{
     'Tren inferior',
     'Parte inferiore'
   ],
-  'Full body A': [
-    'Ganzkörper A',
-    'Corps entier A',
-    'Helkropp A',
-    'Helkropp A',
-    'Helkrop A',
-    'Hele lichaam A',
-    'Cuerpo completo A',
-    'Corpo intero A'
-  ],
-  'Full body B': [
-    'Ganzkörper B',
-    'Corps entier B',
-    'Helkropp B',
-    'Helkropp B',
-    'Helkrop B',
-    'Hele lichaam B',
-    'Cuerpo completo B',
-    'Corpo intero B'
-  ],
   'Light core': [
     'Leichtes Core-Training',
     'Gainage léger',
@@ -240,16 +350,6 @@ const guideCopy = <String, List<String>>{
     'Lichte core',
     'Core suave',
     'Core leggero'
-  ],
-  'Choose your training days': [
-    'Wähle deine Trainingstage',
-    'Choisissez vos jours',
-    'Välj dina träningsdagar',
-    'Velg treningsdagene dine',
-    'Vælg dine træningsdage',
-    'Kies je trainingsdagen',
-    'Elige tus días de entrenamiento',
-    'Scegli i giorni di allenamento'
   ],
   'Choose {count} days': [
     'Wähle {count} Tage',
@@ -361,17 +461,6 @@ const guideCopy = <String, List<String>>{
     'Haal je in elke set het hoogste aantal reps? Maak het de volgende keer iets zwaarder.',
     'Cuando llegues al máximo de repeticiones en cada serie, hazlo un poco más difícil.',
     'Quando raggiungi il massimo di ripetizioni in ogni serie, aumenta un po\' la difficoltà.'
-  ],
-  'This is a basic guide, the same for everyone. Want a plan made just for you?':
-      [
-    'Das ist ein einfacher Plan, für alle gleich. Willst du einen nur für dich?',
-    'C\'est un programme de base, le même pour tous. Envie d\'un programme rien que pour vous ?',
-    'Det här är en enkel guide, samma för alla. Vill du ha en plan gjord för dig?',
-    'Dette er en enkel guide, lik for alle. Vil du ha en plan laget for deg?',
-    'Det er en enkel guide, ens for alle. Vil du have en plan lavet til dig?',
-    'Dit is een basisgids, voor iedereen gelijk. Wil je een plan speciaal voor jou?',
-    'Es una guía básica, igual para todos. ¿Quieres un plan hecho para ti?',
-    'È una guida base, uguale per tutti. Vuoi un piano fatto per te?'
   ],
   'Try Pro': [
     'Pro testen',

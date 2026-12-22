@@ -10,15 +10,10 @@ class WorkoutGuide {
     'INTERMEDIATE': 'Intermediate',
     'EXPERT': 'Expert',
   };
-  static const levelNotes = {
-    'BEGINNER': 'New to training, or back after a break.',
-    'INTERMEDIATE': 'You have trained for 6 months or more.',
-    'EXPERT': 'You have trained for years and recover well.',
-  };
   static const placeNames = {
     'GYM': 'Gym',
     'HOME': 'At home',
-    'MIXED': 'Gym + home',
+    'MIXED': 'Gym and home',
   };
 
   String get id => json['id'] as String;
@@ -26,6 +21,37 @@ class WorkoutGuide {
   String get place => json['place'] as String;
   String get levelName => levelNames[level] ?? level;
   String get placeName => placeNames[place] ?? place;
+
+  /// What the week is made of, for example "Push, pull, legs and core".
+  String get title => level == 'BEGINNER'
+      ? (dayCount > 3
+          ? 'Chest, back, legs and shoulders'
+          : 'Chest, back and legs')
+      : switch (dayCount) {
+          5 => 'Push, pull, legs, upper, lower',
+          6 => 'Push, pull, legs twice',
+          _ => 'Push, pull, legs and core',
+        };
+
+  /// Three exercises that show the guide on its card, as (day, exercise).
+  /// Guides that share days get different ones, so no two cards look the same.
+  List<WorkoutExerciseModel> get cover {
+    final days = this.days;
+    if (days.isEmpty) return const [];
+    final picks = switch (dayCount) {
+      3 => const [(0, 0), (1, 0), (2, 0)],
+      5 when level == 'BEGINNER' => const [(0, 1), (4, 0), (2, 1)],
+      5 => const [(0, 0), (1, 0), (2, 0)],
+      6 => const [(3, 0), (4, 0), (5, 0)],
+      _ => const [(0, 1), (1, 1), (6, 0)],
+    };
+    return [
+      for (final (day, index) in picks)
+        if (day < days.length && index < days[day].items.length)
+          days[day].items[index].exercise
+    ];
+  }
+
   int get dayCount => (json['dayCount'] as num).toInt();
   int get minMinutes => (json['minMinutes'] as num? ?? 0).toInt();
   int get maxMinutes => (json['maxMinutes'] as num? ?? 0).toInt();

@@ -30,7 +30,6 @@ class ApiClient {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
         },
       ),
     );
@@ -65,8 +64,7 @@ class ApiClient {
           final extra = response.requestOptions.extra;
           if (extra.containsKey('datasetRevision') &&
               (extra['datasetRevision'] != AppDataMode.shared.revision ||
-                  !SecureSessionStore.shared.sameOwner(
-                      extra['dataOwnerToken'] as String?,
+                  !_sameSession(extra['dataOwnerToken'] as String?,
                       await SecureSessionStore.shared.accessToken))) {
             return handler.reject(DioException(
                 requestOptions: response.requestOptions,
@@ -121,6 +119,12 @@ class ApiClient {
       ),
     );
   }
+
+  // Onboarding builds the starter plan before sign-in. With no token before and
+  // after the request nobody's account changed, so the reply is still valid.
+  bool _sameSession(String? before, String? now) =>
+      ((before ?? '').isEmpty && (now ?? '').isEmpty) ||
+      SecureSessionStore.shared.sameOwner(before, now);
 
   // A rejected save must stay rejected. Show the server's wait time without
   // replaying the request or treating a temporary limit as an expired session.
@@ -186,7 +190,6 @@ class ApiClient {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
         }));
     // Use the same transport (including test adapters), without bearer/retry interceptors.
     client.httpClientAdapter = _dio.httpClientAdapter;

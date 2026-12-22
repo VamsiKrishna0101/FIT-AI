@@ -253,15 +253,26 @@ const proCopy = <String, List<String>>{
     'Dale a Mochi un nuevo look',
     'Dai a Mochi un nuovo look'
   ],
-  'Spend the Aura you earn on outfits and workout auras.': [
-    'Tausche deine verdiente Aura gegen Outfits und Workout-Auren.',
-    'Échangez l’Aura gagnée contre des tenues et des auras d’entraînement.',
-    'Använd din intjänade Aura till kläder och träningsauror.',
-    'Bruk Auraen du tjener på antrekk og treningsauraer.',
-    'Brug den Aura, du optjener, på outfits og træningsauraer.',
-    'Besteed je verdiende Aura aan outfits en workout-aura’s.',
-    'Gasta el Aura que ganas en atuendos y auras de entrenamiento.',
-    'Spendi l’Aura che guadagni in outfit e aure di allenamento.'
+  'Spend the Aura you earn on outfits and transformations.': [
+    'Tausche deine verdiente Aura gegen Outfits und Verwandlungen.',
+    'Échangez l’Aura gagnée contre des tenues et des transformations.',
+    'Använd din intjänade Aura till kläder och förvandlingar.',
+    'Bruk Auraen du tjener på antrekk og forvandlinger.',
+    'Brug den Aura, du optjener, på outfits og forvandlinger.',
+    'Besteed je verdiende Aura aan outfits en transformaties.',
+    'Gasta el Aura que ganas en atuendos y transformaciones.',
+    'Spendi l’Aura che guadagni in outfit e trasformazioni.'
+  ],
+  'Includes AI weekly plans, food and water tracking, recovery check-ins, saved routines and the Mochi shop.':
+      [
+    'Enthält KI-Wochenpläne, Essen und Wasser, Erholungs-Check-ins, gespeicherte Routinen und den Mochi-Shop.',
+    'Comprend les programmes hebdo par IA, les repas et l’hydratation, les bilans de récupération, les routines enregistrées et la boutique Mochi.',
+    'Innehåller AI-veckoplaner, mat och vatten, återhämtningskoll, sparade rutiner och Mochi-butiken.',
+    'Inkluderer AI-ukeplaner, mat og vann, restitusjonssjekk, lagrede rutiner og Mochi-butikken.',
+    'Indeholder AI-ugeplaner, mad og vand, restitutionstjek, gemte rutiner og Mochi-butikken.',
+    'Bevat AI-weekplannen, eten en water bijhouden, herstelcheck-ins, bewaarde routines en de Mochi-shop.',
+    'Incluye planes semanales con IA, comidas y agua, control de recuperación, rutinas guardadas y la tienda de Mochi.',
+    'Include piani settimanali con IA, pasti e acqua, check-in sul recupero, routine salvate e il negozio di Mochi.'
   ],
   'This is part of Pro': [
     'Das gehört zu Pro',

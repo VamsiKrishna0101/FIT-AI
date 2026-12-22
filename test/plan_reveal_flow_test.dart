@@ -120,7 +120,7 @@ void main() {
             .widget<LiquidChromeButton>(find.byType(LiquidChromeButton))
             .onPressed,
         isNotNull);
-    expect(find.text('Choose Peach Mochi'), findsOneWidget);
+    expect(find.text('Hype Mochi'), findsOneWidget);
     expect(find.text('WORKOUT PREVIEW'), findsNothing);
     expect(find.textContaining('14-day trial'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('mochi-pick-continue')));

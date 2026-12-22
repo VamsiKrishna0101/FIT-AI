@@ -12,15 +12,14 @@ const _pearl = [Color(0xFFFFFFFF), Color(0xFFC9CCD3), Color(0xFFF4F4F6)];
 enum MochiFlavour {
   peach(
       label: 'Peach',
-      title: 'Hype Mochi',
       personality: 'Your loud, happy gym buddy',
-      line: "LET'S GOOO! Push day, you got this 🔥",
+      line: "Let's go! You've got this.",
       coachWord: 'hype',
       body: [
-        Color(0xFFFFEDE4),
-        Color(0xFFFFB09C),
-        Color(0xFFF07A68),
-        Color(0xFFC9575A)
+        Color(0xFFFFF0E8),
+        Color(0xFFFFBCA8),
+        Color(0xFFF98F7C),
+        Color(0xFFD9635F)
       ],
       feet: [Color(0xFFF58070), Color(0xFFC9474B)],
       rim: _pearl,
@@ -31,15 +30,14 @@ enum MochiFlavour {
       nameIdeas: ['Peachy', 'Momo', 'Gains', 'Big Mo']),
   matcha(
       label: 'Matcha',
-      title: 'Chill Mochi',
       personality: 'Calm, kind, never judges',
-      line: 'Slow and steady. Breathe, then lift 🍵',
+      line: 'Slow and steady. Breathe, then lift.',
       coachWord: 'chill',
       body: [
-        Color(0xFFEFFFF7),
-        Color(0xFFA9EDD3),
-        Color(0xFF5FCDA6),
-        Color(0xFF2F9C78)
+        Color(0xFFF1FFF8),
+        Color(0xFFB4EFD8),
+        Color(0xFF74D3B0),
+        Color(0xFF3BA583)
       ],
       feet: [Color(0xFF63CFA7), Color(0xFF2E8E6D)],
       rim: _pearl,
@@ -50,15 +48,14 @@ enum MochiFlavour {
       nameIdeas: ['Matcha', 'Zen', 'Leafy', 'Mo']),
   ube(
       label: 'Ube',
-      title: 'Focus Mochi',
       personality: 'Planner brain, loves numbers',
-      line: 'Plan locked. 4 sets, then a PR attempt.',
+      line: 'Four sets, then we try a new best.',
       coachWord: 'focus',
       body: [
-        Color(0xFFF5F0FF),
-        Color(0xFFCBBDFF),
-        Color(0xFF9A84F5),
-        Color(0xFF644CCF)
+        Color(0xFFF7F2FF),
+        Color(0xFFD3C6FF),
+        Color(0xFFA793F8),
+        Color(0xFF7058D4)
       ],
       feet: [Color(0xFF9F8BFA), Color(0xFF5E47C4)],
       rim: _pearl,
@@ -69,15 +66,14 @@ enum MochiFlavour {
       nameIdeas: ['Ube', 'Nova', 'Stats', 'Mo']),
   mango(
       label: 'Mango',
-      title: 'Beast Mochi',
       personality: 'Tough love, no excuses',
-      line: 'No excuses. The last rep is the one that counts.',
+      line: 'The last rep is the one that counts.',
       coachWord: 'beast',
       body: [
-        Color(0xFFFFF7E3),
-        Color(0xFFFFD58C),
-        Color(0xFFFFAE45),
-        Color(0xFFDA7F22)
+        Color(0xFFFFF8E6),
+        Color(0xFFFFDB98),
+        Color(0xFFFFB954),
+        Color(0xFFDE8629)
       ],
       feet: [Color(0xFFFFAB45), Color(0xFFC9711C)],
       rim: _pearl,
@@ -87,7 +83,7 @@ enum MochiFlavour {
       blush: Color(0xFFFF8F7A),
       nameIdeas: ['Mango', 'Sunny', 'Beast', 'Big Mo']);
 
-  final String label, title, personality, line, coachWord;
+  final String label, personality, line, coachWord;
 
   /// Body gradient, light to dark: highlight, main, edge, deep shade.
   final List<Color> body;
@@ -101,7 +97,6 @@ enum MochiFlavour {
 
   const MochiFlavour(
       {required this.label,
-      required this.title,
       required this.personality,
       required this.line,
       required this.coachWord,

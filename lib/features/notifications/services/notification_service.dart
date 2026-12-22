@@ -24,12 +24,23 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
   static final shared = NotificationService();
   static const permissionDenied =
       'Allow notifications in your phone settings, then enable them here.';
+  NotificationService({NotificationsRepository? repository})
+      : repository = repository ?? NotificationsRepository();
+  final NotificationsRepository repository;
   static final messengerKey = GlobalKey<ScaffoldMessengerState>();
-  final repository = NotificationsRepository();
   final _opened = StreamController<Map<String, String>>.broadcast();
   final _seen = <String>{};
   Map<String, String>? _pending;
-  Timer? _heartbeat;
+  Timer? _heartbeat, _retry;
+  int _retries = 0;
+
+  /// Google Play services can refuse a push token for a few minutes and then
+  /// accept the same request. After these, the heartbeat keeps trying.
+  static const _retryDelays = [
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30)
+  ];
   Future<void>? _initializing;
   Future<void> _operations = Future.value();
   bool configured = false;
@@ -109,7 +120,7 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
             await repository.remove(await installationId());
             await FirebaseMessaging.instance.setAutoInitEnabled(false);
           } else {
-            await _register();
+            await _connect();
           }
           notifyListeners();
         } catch (_) {
@@ -134,8 +145,7 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
         if (preferences['deliveryReady'] != true) {
           throw StateError('Push delivery is not ready on the server.');
         }
-        final permission = await FirebaseMessaging.instance.requestPermission();
-        allowed = _authorized(permission);
+        allowed = await requestPermission();
         notifyListeners();
         if (!allowed) {
           throw StateError(permissionDenied);
@@ -145,13 +155,39 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
             ownerToken, await SecureSessionStore.shared.accessToken)) {
           throw StateError('Your account changed. Reopen notifications.');
         }
-        await _register();
-        final zone = await FlutterTimezone.getLocalTimezone();
-        return repository.save({'enabled': true, 'timezone': zone.identifier},
+        // Save the choice first: a phone that cannot get its push token yet
+        // still has reminders on, and connects as soon as Google allows it.
+        final saved = await repository.save(
+            {'enabled': true, 'timezone': await timezone()},
             ownerToken: ownerToken);
+        _retries = 0;
+        await _connect();
+        return saved;
       });
 
-  Future<void> _register() async {
+  /// Registers this phone, trying again shortly when that fails.
+  Future<void> _connect() async {
+    _retry?.cancel();
+    try {
+      await registerPhone();
+      _retries = 0;
+    } catch (error) {
+      debugPrint('Push registration will retry: $error');
+      if (_retries >= _retryDelays.length) return;
+      _retry = Timer(_retryDelays[_retries++], () => unawaited(refresh()));
+    }
+  }
+
+  @protected
+  Future<bool> requestPermission() async =>
+      _authorized(await FirebaseMessaging.instance.requestPermission());
+
+  @protected
+  Future<String> timezone() async =>
+      (await FlutterTimezone.getLocalTimezone()).identifier;
+
+  @protected
+  Future<void> registerPhone() async {
     final ownerToken = await SecureSessionStore.shared.accessToken;
     final owner = await SecureSessionStore.shared.userId;
     await FirebaseMessaging.instance.setAutoInitEnabled(true);
@@ -178,11 +214,10 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
           defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
       'foreground': _foreground,
     }, ownerToken: ownerToken);
-    final zone = await FlutterTimezone.getLocalTimezone();
+    final zone = await timezone();
     final preferences = await repository.preferences();
-    if (preferences['timezone'] != zone.identifier) {
-      await repository
-          .save({'timezone': zone.identifier}, ownerToken: ownerToken);
+    if (preferences['timezone'] != zone) {
+      await repository.save({'timezone': zone}, ownerToken: ownerToken);
     }
   }
 
@@ -205,6 +240,7 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
       });
 
   Future<void> _detach() async {
+    _retry?.cancel();
     _pending = null;
     messengerKey.currentState?.hideCurrentSnackBar();
     try {
@@ -276,6 +312,7 @@ class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _heartbeat?.cancel();
+    _retry?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _opened.close();
     super.dispose();

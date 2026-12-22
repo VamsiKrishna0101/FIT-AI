@@ -428,8 +428,28 @@ class TrainingRepository {
           .map((row) => WorkoutGuide(Map<String, dynamic>.from(row as Map)))
           .toList();
 
-  Future<WorkoutGuide> guide(String id) async => WorkoutGuide(
-      Map<String, dynamic>.from(await _guideData('/guides/$id') as Map));
+  final _guides = <String, (DateTime, Future<WorkoutGuide>)>{};
+
+  /// Train, the list and the guide's own page show the same guide in turn, so
+  /// it is kept for a few minutes.
+  Future<WorkoutGuide> guide(String id) async {
+    final language = LanguageManager.shared.currentLanguage.code;
+    final key = await CacheScope.userKey('guide_${id}_$language');
+    final saved = _guides[key];
+    if (saved != null &&
+        DateTime.now().difference(saved.$1) < const Duration(minutes: 10)) {
+      return saved.$2;
+    }
+    final task = _guideData('/guides/$id')
+        .then((data) => WorkoutGuide(Map<String, dynamic>.from(data as Map)));
+    _guides[key] = (DateTime.now(), task);
+    try {
+      return await task;
+    } catch (_) {
+      _guides.remove(key);
+      rethrow;
+    }
+  }
 
   Future<void> addGuide(String id, List<int> weekdays) =>
       _changeGuide('POST', '/guides/$id', {'weekdays': weekdays});

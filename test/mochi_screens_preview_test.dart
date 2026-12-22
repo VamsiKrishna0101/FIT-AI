@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -6,11 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:setcraft/core/components/liquid_silver_bottom_bar.dart';
 import 'package:setcraft/core/network/api_client.dart';
 import 'package:setcraft/features/mochi/mochi_badge.dart';
+import 'package:setcraft/features/mochi/mochi_flavour.dart';
+import 'package:setcraft/features/mochi/mochi_new_outfit_view.dart';
 import 'package:setcraft/features/mochi/mochi_profile_view.dart';
 import 'package:setcraft/features/mochi/mochi_repository.dart';
 import 'package:setcraft/features/mochi/mochi_shop.dart';
+import 'package:setcraft/features/mochi/mochi_transform.dart';
+import 'package:setcraft/features/mochi/mochi_victory_view.dart';
 import 'package:setcraft/features/mochi/mochi_visuals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,27 +31,18 @@ Map<String, dynamic> _state() => {
       'rank': 'D',
       'nextRank': {'name': 'C', 'level': 20, 'aura': 200},
       'aura': 255,
-      'wardrobe': {
-        'version': 'v1',
-        'owned': ['tide-captain'],
-        'outfit': 'tide-captain',
-        'workoutAura': 'divine-awakening'
+      'closet': <String, dynamic>{
+        'version': 'v2',
+        'owned': ['bear', 'duck'],
+        'outfit': 'duck',
+        'form': 'star',
+        'aura': 265,
       }
     };
 
-const _catalog = [
-  ('Track Club', 'track-club', 0, true),
-  ('Sun Ronin', 'sun-ronin', 180, true),
-  ('Storm Shinobi', 'storm-shinobi', 200, true),
-  ('Ring Champ', 'ring-champ', 180, true),
-  ('Tide Captain', 'tide-captain', 250, true),
-  ('Polar Scout', 'polar-scout', 200, true),
-  ('Flame Cub', 'flame-cub', 300, true),
-  ('Night Regent', 'night-regent', 300, true),
-  ('Dawn Seraph', 'dawn-seraph', 500, true),
-  ('Pearl Power', 'pearl-power', 0, false),
-  ('Divine Awakening', 'divine-awakening', 500, false),
-];
+final _catalog =
+    jsonDecode(File('assets/mochi/shop_catalog.json').readAsStringSync())
+        as List;
 
 Future<void> _capture(WidgetTester tester, String name) =>
     tester.runAsync(() async {
@@ -67,7 +64,6 @@ Widget _app(Widget home) => MaterialApp(
       home: home,
     );
 
-/// Decodes the bundled outfit pictures so they show in the capture.
 Future<void> _settleImages(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
@@ -100,22 +96,12 @@ void main() {
     MochiRepository.enabled = false;
     MochiRepository.shared.state.value = MochiState.fromJson(_state());
     mock = InterceptorsWrapper(onRequest: (options, handler) {
-      if (options.path.endsWith('/wardrobe')) {
+      if (options.path.endsWith('/closet')) {
         return handler.resolve(
             Response<Map<String, dynamic>>(requestOptions: options, data: {
-          'version': 'v1',
+          'version': 'v2',
           'premium': true,
-          'items': [
-            for (final (name, slug, price, outfit) in _catalog)
-              {
-                'name': name,
-                'slug': slug,
-                'price': price,
-                'slot': outfit ? 'outfit' : 'workoutAura',
-                'exercise': outfit ? 'Outfit' : 'Clean and press',
-                'fire': 'ffb070',
-              }
-          ]
+          'items': _catalog,
         }));
       }
       handler.reject(DioException(requestOptions: options));
@@ -133,35 +119,60 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('Preview: Today badge', (tester) async {
-    await phone(tester, 200);
-    await tester.pumpWidget(_app(const Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-            child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Row(children: [
-                  Expanded(
-                      child: Text('Good evening, Vamsi',
-                          style: TextStyle(color: Colors.white))),
-                  MochiBadge(),
-                ]))))));
-    await _settleImages(tester);
-    await _capture(tester, 'v2-today-badge');
-    // Let the image cache's cleanup timer run out.
-    await tester.pumpWidget(const SizedBox());
+  testWidgets('Preview: Mochi beside the tab bar', (tester) async {
+    for (final (outfit, width) in [
+      ('duck', 393.0),
+      ('pump', 393.0),
+      ('bunny', 393.0),
+      ('wizard', 320.0),
+      ('shark', 393.0),
+      ('santa', 393.0),
+      ('ninja', 393.0),
+      ('astro', 393.0),
+      ('rank', 360.0)
+    ]) {
+      tester.view.physicalSize = Size(width * 3, 420);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final json = _state();
+      (json['closet'] as Map)['outfit'] = outfit;
+      MochiRepository.shared.state.value = MochiState.fromJson(json);
+      await tester.pumpWidget(_app(Scaffold(
+          backgroundColor: Colors.black,
+          extendBody: true,
+          body: const SizedBox.expand(),
+          bottomNavigationBar: LiquidSilverBottomBar(
+              selectedIndex: 0,
+              onTabSelected: (_) {},
+              labels: const ['Today', 'Train', 'Body', 'Progress'],
+              trailing: const MochiBadge()))));
+      await _settleImages(tester);
+      await _capture(tester, 'bar-$outfit');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
     await tester.pump(const Duration(minutes: 1));
   });
 
   testWidgets('Preview: Mochi screen', (tester) async {
-    await phone(tester, 1500);
-    await tester.pumpWidget(_app(const MochiProfileView()));
-    await _settleImages(tester);
-    expect(find.text('Sun Ronin'), findsOneWidget);
-    expect(find.text('Tide Captain'), findsOneWidget);
-    await _capture(tester, 'v2-mochi-screen');
-    // Let the image cache's cleanup timer run out.
-    await tester.pumpWidget(const SizedBox());
+    for (final (name, w, h, scale) in [
+      ('full', 393.0, 1440.0, 1.0),
+      ('phone', 393.0, 852.0, 1.0),
+      ('small', 320.0, 568.0, 1.0),
+      ('large-text', 360.0, 1700.0, 1.6)
+    ]) {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 141, bottom: 102);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_app(const MochiProfileView()));
+      await _settleImages(tester);
+      await _capture(tester, 'mochi-$name');
+      expect(tester.takeException(), isNull, reason: name);
+      await tester.pumpWidget(const SizedBox());
+    }
     await tester.pump(const Duration(minutes: 1));
   });
 
@@ -169,12 +180,123 @@ void main() {
     await phone(tester, 844);
     await tester.pumpWidget(_app(const MochiShop()));
     await _settleImages(tester);
-    await _capture(tester, 'shop-catalogue');
-    await tester.tap(find.byKey(const ValueKey('mochi-shop-item-sun-ronin')));
-    await _settleImages(tester);
-    expect(find.text('Unlock for 180 Aura'), findsOneWidget);
-    await _capture(tester, 'shop-try-on');
+    await _capture(tester, 'shop-shark');
+    for (final id in ['bunny', 'duck', 'santa', 'champ', 'wizard']) {
+      final tile = find.byKey(ValueKey('mochi-shop-item-$id'));
+      await tester.scrollUntilVisible(tile, 120,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await _settleImages(tester);
+      await _capture(tester, 'shop-$id');
+    }
+    await tester.pumpWidget(_app(MochiNewOutfitView(
+        item: MochiShopItem(_catalog[1] as Map),
+        flavour: MochiFlavour.peach,
+        aura: 85)));
+    await tester.pumpAndSettle();
+    await _capture(tester, 'shop-new-outfit');
     // Let the image cache's cleanup timer run out.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('Preview: Transformations', (tester) async {
+    await phone(tester, 852);
+    await tester.pumpWidget(_app(const MochiShop(forms: true)));
+    await _settleImages(tester);
+    for (final id in ['star', 'angel', 'sakura', 'dragon', 'thunder', 'phoenix']) {
+      final tile = find.byKey(ValueKey('mochi-shop-item-$id'));
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await _settleImages(tester);
+      await _capture(tester, 'form-$id');
+    }
+    await tester.pumpWidget(_app(MochiNewOutfitView(
+        item: MochiShopItem(
+            _catalog.cast<Map>().firstWhere((i) => i['slug'] == 'phoenix')),
+        flavour: MochiFlavour.peach,
+        aura: 85)));
+    await tester.pumpAndSettle();
+    await _capture(tester, 'form-new');
+    tester.view.physicalSize = const Size(3000, 1200);
+    await tester.pumpWidget(_app(ColoredBox(
+        color: const Color(0xFF1B1536),
+        child: Wrap(children: [
+          for (final t in [.1, .24, .32, .45, .58, .7, .76, .82, .9, 1.0])
+            CustomPaint(
+                size: const Size.square(200),
+                painter: MochiTransformPainter(
+                    from: 'duck',
+                    to: 'star',
+                    flavour: MochiFlavour.peach,
+                    t: t)),
+        ]))));
+    await _capture(tester, 'form-change');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('Preview: workout finished and rank up', (tester) async {
+    final semantics = tester.ensureSemantics();
+    MochiVictoryView.forceMotion = true;
+    addTearDown(() => MochiVictoryView.forceMotion = false);
+    final json = _state();
+    Future<void> play(String name, Size size, String? form, int xpBefore,
+        int xpAfter, List<int> at) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(top: 141, bottom: 102);
+      addTearDown(tester.view.reset);
+      (json['closet'] as Map)['form'] = form;
+      final state = MochiState.fromJson(json);
+      await tester.pumpWidget(_app(MochiVictoryView(
+          key: ValueKey(name),
+          stats: const VictoryStats(
+              name: 'Push day', minutes: 52, sets: 20, volumeKg: 6400),
+          celebration: MochiCelebration(rewards: [
+            for (final (quest, xp) in [
+              ('WORKOUT', 40),
+              ('EXERCISES', 30),
+              ('PR', 25)
+            ])
+              MochiReward(
+                  id: quest,
+                  date: '2026-12-22',
+                  quest: quest,
+                  label: quest,
+                  xp: xp,
+                  aura: quest == 'EXERCISES' ? 0 : 15,
+                  createdAt: DateTime(2026, 12, 22)),
+          ], xpBefore: xpBefore, xpAfter: xpAfter, state: state))));
+      var last = 0;
+      for (final ms in at) {
+        await tester.pump(Duration(milliseconds: ms - last));
+        last = ms;
+        await _capture(tester, 'win-$name-$ms');
+        expect(tester.takeException(), isNull, reason: '$name $ms');
+      }
+    }
+
+    await play('star', const Size(393, 852), 'star', 1015, 1110,
+        [600, 1200, 1650, 2300, 3500, 4200, 6000]);
+    await play('plain', const Size(393, 852), null, 1015, 1110, [6000]);
+    await play('small', const Size(320, 568), 'dragon', 1015, 1110, [6000]);
+    await play('level', const Size(375, 667), 'angel', 1090, 1185, [3400, 8000]);
+    // 3,515 XP is level 20: C rank.
+    await play('rank', const Size(393, 852), null, 3450, 3545, [8000]);
+    await tester.tap(find.byKey(const ValueKey('mochi-victory-continue')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 3));
+    await _capture(tester, 'win-rank-up');
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(960, 1704);
+    await tester.pump(const Duration(seconds: 1));
+    await _capture(tester, 'win-rank-up-small');
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));
   });

@@ -273,12 +273,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MochiIntroFlow), findsOneWidget);
     expect(find.text('Pick your Mochi'), findsOneWidget);
-    expect(find.text('Choose Peach Mochi'), findsOneWidget);
+    expect(find.text('Choose Peach'), findsOneWidget);
+    await capture(tester, 'mochi-pick-peach');
     expect(find.text('Log in'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mochi-flavour-mango')));
     await tester.pumpAndSettle();
-    expect(find.text('Choose Mango Mochi'), findsOneWidget);
-    expect(find.text('Beast Mochi'), findsOneWidget);
+    expect(find.text('Choose Peach'), findsNothing);
+    expect(find.text('Choose Mango'), findsOneWidget);
     await capture(tester, 'mochi-pick-mango');
     await tester.tap(find.byKey(const ValueKey('mochi-pick-continue')));
     await tester.pumpAndSettle();
