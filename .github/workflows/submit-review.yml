@@ -24,7 +24,7 @@ jobs:
       - id: go
         run: node tool/submit_review.mjs
         env:
-          MODE: check
+          MODE: submit
           MINUTES: '330'
           GH_TOKEN: ${{ github.token }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -40,7 +40,7 @@ jobs:
       - run: node tool/submit_review.mjs
         env:
           LAST: 'true'
-          MODE: check
+          MODE: submit
           MINUTES: '330'
           GH_TOKEN: ${{ github.token }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
