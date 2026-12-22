@@ -1,0 +1,48 @@
+name: Submit 1.1.0 to App Review
+
+# Runs only from its own branch. Waits for the new build, then resubmits 1.1.0.
+on:
+  push:
+    branches: [ release/submit-1.1.0 ]
+
+concurrency:
+  group: submit-1.1.0
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    outputs:
+      done: ${{ steps.go.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: go
+        run: node tool/submit_review.mjs
+        env:
+          MODE: check
+          MINUTES: '330'
+          GH_TOKEN: ${{ github.token }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+  watch-more:
+    needs: watch
+    if: needs.watch.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tool/submit_review.mjs
+        env:
+          LAST: 'true'
+          MODE: check
+          MINUTES: '330'
+          GH_TOKEN: ${{ github.token }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
