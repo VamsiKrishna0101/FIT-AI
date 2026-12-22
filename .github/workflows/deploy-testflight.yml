@@ -18,7 +18,7 @@ on:
 jobs:
   deploy-testflight:
     name: Build & Upload to TestFlight
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: read
