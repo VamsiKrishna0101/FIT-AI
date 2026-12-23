@@ -22,25 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: go
-        run: node tool/submit_review.mjs
+        run: node tool/review_status.mjs
         env:
-          MODE: submit
-          MINUTES: '330'
-          GH_TOKEN: ${{ github.token }}
-          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-  watch-more:
-    needs: watch
-    if: needs.watch.outputs.done != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    steps:
-      - uses: actions/checkout@v4
-      - run: node tool/submit_review.mjs
-        env:
-          LAST: 'true'
-          MODE: submit
+          MODE: check
           MINUTES: '330'
           GH_TOKEN: ${{ github.token }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
