@@ -1,32 +1,29 @@
 name: Submit 1.1.0 to App Review
 
-# Runs only from its own branch. Waits for the new build, then resubmits 1.1.0.
+# Runs only from its own branch. Adds the Setcraft Pro steps and resubmits 1.1.0.
 on:
   push:
     branches: [ release/submit-1.1.0 ]
 
 concurrency:
   group: submit-1.1.0
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  actions: write
+
 
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 10
     outputs:
       done: ${{ steps.go.outputs.done }}
     steps:
       - uses: actions/checkout@v4
       - id: go
-        run: node tool/review_status.mjs
+        run: node tool/resubmit_with_steps.mjs
         env:
-          MODE: check
-          MINUTES: '330'
-          GH_TOKEN: ${{ github.token }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
